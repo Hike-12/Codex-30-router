@@ -29,6 +29,22 @@ def test_status_keeps_long_ids_and_timers_on_one_line(paths, monkeypatch, capsys
     assert "provider unavailable" in table[2]
 
 
+def test_status_bars_fit_and_preserve_unknown_quotas(paths, monkeypatch, capsys):
+    settings(paths, team="claudeAgent", other="codex")
+    cache(paths, "team", window("session", 60), window("weekly", 100))
+    status = Router(paths, NOW.timestamp).get_quota_status()
+    monkeypatch.setenv("COLUMNS", "120")
+    _status(status)
+    wide = capsys.readouterr().out
+    assert "[######....]  60%" in wide and "[##########] 100%" in wide
+    assert "unknown" in wide and "[..........]" not in wide
+    monkeypatch.setenv("COLUMNS", "80")
+    _status(status)
+    compact = capsys.readouterr().out
+    assert "#" not in compact and "60% (2h00m)" in compact
+    assert all(len(line) <= 80 for line in compact.splitlines())
+
+
 def test_init_and_status(paths, capsys):
     settings(paths, team="claudeAgent")
     assert main(["init", "--dry-run"]) == 0

@@ -2,6 +2,10 @@
 
 Pick a T3 Code provider, model, and reasoning level for each delegated task. With otherwise equal quotas, a seat with 60% left beats one with 40%. Weekly headroom, upcoming resets, and recent work also affect the choice.
 
+![t3-router status showing five-hour and weekly quota bars, a cooldown, and top picks for three task levels](docs/status.png)
+
+*Colorized CLI output with sample accounts. The table shows medium-task quotas. Each pick uses its own model's limits. Narrow terminals keep percentages and drop the bars.*
+
 ## Install
 
 In [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md), open **Settings > Providers** and set up each authorized instance. Five Claude seats need five configured instances, each with its own [Claude config directory](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-claude.md). T3 also supports [separate Codex homes](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-codex.md). Check that T3 shows the usage windows you expect.

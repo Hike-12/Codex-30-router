@@ -29,16 +29,18 @@ def _duration(seconds: int | None) -> str:
     return f"{days}d{hours:02}h"
 
 
-def _allowance(window: Allowance) -> str:
-    if window.remaining_pct is None:
+def _allowance(window: Allowance, bars: bool) -> str:
+    remaining = window.remaining_pct
+    if remaining is None:
         return "unknown"
-    return f"{window.remaining_pct:g}% ({_duration(window.reset_after_seconds)})"
+    label = f"{remaining:g}%"
+    if bars:
+        fill = round(remaining / 10)
+        label = f"[{'#' * fill:.<10}] {label:>4}"
+    return f"{label} ({_duration(window.reset_after_seconds)})"
 
 
-def _status(status: QuotaStatus) -> None:
-    if not status.instances:
-        print("No enabled providers found. Check Settings > Providers in T3 Code.")
-        return
+def _rows(status: QuotaStatus, bars: bool) -> list[tuple[str, ...]]:
     rows: list[tuple[str, ...]] = [
         (
             "Instance",
@@ -60,8 +62,8 @@ def _status(status: QuotaStatus) -> None:
             (
                 row.providerInstanceId,
                 row.family,
-                _allowance(row.five_hour),
-                _allowance(row.weekly),
+                _allowance(row.five_hour, bars),
+                _allowance(row.weekly, bars),
                 _duration(row.cooldown_seconds) if row.cooldown_seconds else "-",
                 str(row.recent_dispatch_count),
                 str(row.active_reservations),
@@ -69,8 +71,19 @@ def _status(status: QuotaStatus) -> None:
                 state,
             )
         )
+    return rows
+
+
+def _status(status: QuotaStatus) -> None:
+    if not status.instances:
+        print("No enabled providers found. Check Settings > Providers in T3 Code.")
+        return
     columns = shutil.get_terminal_size(fallback=(120, 24)).columns
-    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    for bars in (True, False):
+        rows = _rows(status, bars)
+        widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+        if sum(widths) + 2 * (len(widths) - 1) <= columns:
+            break
     # Keep exact instance IDs and reset timers visible before optional statistics.
     if sum(widths) + 2 * (len(widths) - 1) > columns:
         rows = [row[:5] + row[-1:] for row in rows]
@@ -83,14 +96,18 @@ def _status(status: QuotaStatus) -> None:
         cells = zip(fields[start:], widths[start:], strict=True)
         print("  ".join(value.ljust(width) for value, width in cells).rstrip())
     print("\nTop picks")
+    picks = [p for p in status.top_picks.values() if p]
+    id_width = max((len(p.providerInstanceId) for p in picks), default=0)
+    model_width = max((len(p.model or "T3 default") for p in picks), default=0)
     for level, pick in status.top_picks.items():
         if pick:
-            detail = f"{pick.providerInstanceId}  {pick.model or 'T3 default'}"
+            model = pick.model or "T3 default"
+            detail = f"{pick.providerInstanceId:<{id_width}}  {model:<{model_width}}"
             if pick.thought_level:
                 detail += f"  ({pick.thought_level})"
         else:
             detail = "No eligible instance"
-        print(f"  {level:<7} {detail}")
+        print(f"  {level:<7} {detail}".rstrip())
 
 
 def _init(router: Router, dry_run: bool) -> None:
