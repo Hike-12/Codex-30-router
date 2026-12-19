@@ -27,8 +27,15 @@ def test_snapshot_escapes_data_and_has_no_active_content(paths):
         message="private-fixture",
     )
     router = Router(paths, NOW.timestamp)
+    router.update_rules(
+        {
+            "locked_executors": {"high": {"family": "claude", "model": "<script>lock</script>"}},
+            "handoff_threshold_pct": {"weekly": 8},
+        }
+    )
     router.report_rate_limit("alt", 32)
     html = dashboard_html(router.get_quota_status())
+    assert "weekly at 8%" in html and "&lt;script&gt;lock&lt;/script&gt;" in html
     assert "90%" in html and "cooldown 32s" in html and "&lt;script&gt;" in html
     for forbidden in (
         "<script",

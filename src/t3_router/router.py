@@ -16,13 +16,16 @@ from .quota import Quota, quota_for
 from .rules import (
     LEVELS,
     Complexity,
+    Executor,
     InstanceId,
+    LockKey,
     Name,
     Orchestrator,
     Policy,
     PromptOverride,
     Rules,
     TaskId,
+    Threshold,
     read_rules,
     update_rules,
 )
@@ -83,6 +86,8 @@ class Status(Quota):
 class QuotaStatus(BaseModel):
     instances: list[Status]
     top_picks: dict[Complexity, Candidate | None]
+    handoff_threshold_pct: Threshold
+    locked_executors: dict[LockKey, Executor | None]
 
 
 class CatalogEntry(BaseModel):
@@ -249,7 +254,12 @@ class Router:
             if level == "medium":
                 rows = statuses
             picks[level] = candidates[0] if candidates else None
-        return QuotaStatus(instances=rows, top_picks=picks)
+        return QuotaStatus(
+            instances=rows,
+            top_picks=picks,
+            handoff_threshold_pct=ranking.rules.handoff_threshold_pct,
+            locked_executors=ranking.rules.locked_executors,
+        )
 
     def pick_best_route(
         self,

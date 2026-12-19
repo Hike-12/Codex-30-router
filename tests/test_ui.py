@@ -143,3 +143,86 @@ def test_preview_and_clear_cooldown_are_separate_from_dispatch(panel, paths):
         and json.loads(body) == router.preview_route("high", ["audit"], ["claude"]).model_dump()
     )
     assert state.read_bytes() == before
+
+
+def test_ui_catalog_exposes_only_model_ids_and_reasoning(panel, paths):
+    cache(
+        paths,
+        "a",
+        models=[
+            {
+                "slug": "sonnet",
+                "private": "private-fixture",
+                "capabilities": {
+                    "optionDescriptors": [
+                        {"id": "effort", "options": [{"id": "medium"}]},
+                        {"id": "mode", "options": [{"id": "private-fixture"}]},
+                    ]
+                },
+            }
+        ],
+        auth={"token": "private-fixture"},
+    )
+    headers = {"X-Router-Token": panel.token}
+    code, body, _ = request(panel, "/api/catalog", **headers)
+    assert code == 200
+    assert json.loads(body) == [
+        {"instance_id": "a", "family": "claude", "models": {"sonnet": ["medium"]}},
+        {"instance_id": "b", "family": "claude", "models": {}},
+    ]
+    assert request(panel, "/api/catalog")[0] == 403
+
+
+def test_links_require_session_and_reversible_change(panel, paths):
+    agent = Path.home() / ".codex" / "AGENTS.md"
+    agent.parent.mkdir()
+    private = b"private-fixture\r\n"
+    agent.write_bytes(private)
+    assert request(panel, "/api/links")[0] == 403
+    payload = '{"enabled":true}'
+    assert post(panel, "/api/links", payload, Origin="https://other.invalid") == 403
+    assert post(panel, "/api/links", payload, **{"X-Router-Token": "bogus"}) == 403
+    assert post(panel, "/api/links", '{"enabled":true,"path":"other"}') == 400
+    assert post(panel, "/api/links", '{"enabled":1}') == 400
+    assert agent.read_bytes() == private and not paths.router.exists()
+    assert post(panel, "/api/links", payload) == 200
+    assert b"t3-router:start" in agent.read_bytes()
+    assert (paths.router / "T3_ROUTER_RULES.md").is_file()
+    _, body, _ = request(panel, "/api/links", **{"X-Router-Token": panel.token})
+    assert json.loads(body)["files"]["~/.codex/AGENTS.md"] == "linked"
+    assert post(panel, "/api/links", '{"enabled":false}') == 200
+    assert agent.read_bytes() == private
+    assert len(list(agent.parent.glob("*.bak-*"))) == 2
+
+
+def test_ui_prompt_preview_uses_saved_locks_and_never_reserves(panel, paths):
+    cache(paths, "a", models=[{"slug": "sonnet"}, {"slug": "opus"}])
+    patch = {"locked_executors": {"medium": {"family": "claude", "model": "sonnet"}}}
+    assert post(panel, "/api/rules", json.dumps(patch)) == 200
+    guide = paths.router / "T3_ROUTER_RULES.md"
+    assert "sonnet" in guide.read_text(encoding="utf8")
+    params = {
+        "complexity": "medium",
+        "prompt_override": {"family": "claude", "instance_id": "a", "model": "opus"},
+    }
+    code, body, _ = request(
+        panel,
+        "/api/preview",
+        "POST",
+        json.dumps(params),
+        **{
+            "X-Router-Token": panel.token,
+            "Origin": panel.origin,
+            "Content-Type": "application/json",
+        },
+    )
+    assert code == 200
+    assert json.loads(body)["target"] == {"providerInstanceId": "a", "model": "opus"}
+    assert not (paths.router / "state.json").exists()
+    assert panel.router.get_rules().locked_executors["medium"].model == "sonnet"
+    assert (
+        post(
+            panel, "/api/preview", '{"complexity":"low","prompt_override":{"instance_id":"../bad"}}'
+        )
+        == 400
+    )

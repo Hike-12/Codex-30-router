@@ -19,6 +19,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+html{scroll-padding:24px 0 118px}
 h1,h2,h3,p,pre{margin:0}
 h1{font-size:clamp(26px,3vw,32px);letter-spacing:-.04em;line-height:1.25;font-weight:650}
 h2{font-size:18px;letter-spacing:-.02em}
@@ -39,10 +40,10 @@ button:disabled{opacity:.55;cursor:default}
 button.primary,button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 button.primary:hover{filter:brightness(1.16)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-label{display:grid;gap:5px;font-weight:550;font-size:14px}
+label{display:grid;gap:5px;font-weight:550;font-size:14px;min-width:0}
 input,select{width:100%;font-weight:400}
 input[type=checkbox]{width:17px;height:17px;min-height:0}
-input[type=range]{margin:0;min-height:32px}
+input[type=range]{margin:0;min-height:44px}
 .wrap{width:min(1224px,92%);margin:auto}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .between{justify-content:space-between}
@@ -108,7 +109,7 @@ select#filter{width:auto;font-size:14px}
 .tester{grid-template-columns:minmax(250px,1fr) minmax(0,2fr);align-items:start}
 .choice{display:flex;gap:6px;flex-wrap:wrap}
 .choice button{flex:1}
-.check{display:flex;align-items:center;gap:8px;min-height:44px;overflow-wrap:anywhere}
+.check{display:flex;align-items:center;gap:8px;min-height:44px;overflow-wrap:anywhere;cursor:pointer}
 .slider{display:flex;align-items:center;justify-content:space-between;gap:12px}
 output{color:var(--accent)}
 .profile,.custom{display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
@@ -117,20 +118,77 @@ output{color:var(--accent)}
 .message{color:var(--red);background:var(--rose);padding:12px;border-radius:4px}
 #notice{position:sticky;top:8px;z-index:2;margin-bottom:16px}
 #saved{color:var(--green)}
+#savebar:has(#save:enabled) #saved{color:var(--accent)}
 #savebar{position:sticky;bottom:10px;padding:12px 18px;box-shadow:0 4px 12px #0001}
+#savebar:has(#save:disabled){position:static;box-shadow:none}
 .score{font-size:26px;font-weight:600;color:var(--green)}
-details summary{padding:10px 0;font-weight:600}
+details summary{padding:12px 0;font-weight:600;min-height:44px}
+.note,.explain{font-size:14px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+.note{background:var(--tint);padding:12px 16px;border-left:3px solid var(--accent)}
+.note b{color:var(--ink)}
+#rules .title{margin-bottom:18px}
+#rules-nav{border-bottom:1px solid var(--line);margin-bottom:20px;gap:22px}
+#rules-nav button{min-height:48px}
+.binding{display:grid;grid-template-columns:126px minmax(0,1fr) minmax(0,1.4fr) minmax(0,.85fr);align-items:end;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.binding b{align-self:end;padding:11px 0}
+.binding:first-child{border:0;padding-top:0}
+.binding:last-child{padding-bottom:0}
+#bindings .binding{padding-block:9px}
+#bindings .binding:first-child{padding-top:0}
+#bindings .binding:last-child{padding-bottom:0}
+@media(min-width:721px){
+ #bindings .binding:not(:first-child) label>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+}
+.binding[data-scope=parent]{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.7fr)}
+.binding select,.binding input,.profile select{font-family:var(--mono);font-size:13px;text-overflow:ellipsis}
+.profile b,.binding b,.fallback b{font-weight:600}
+.choice button[aria-pressed=true]::before{content:"";width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%}
+.subhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.subhead h2{margin-bottom:4px}
+.subhead .kicker{align-self:center}
+.limits{align-items:start}
+.custom{grid-template-columns:1fr 1fr .76fr 1.15fr auto;align-items:start}
+.custom button[data-remove]{margin-top:26px}
+.custom .choices{display:flex;flex-wrap:wrap;gap:4px}
+.custom .choices button{font-size:13px;padding:5px 8px;white-space:normal;overflow-wrap:anywhere}
+.number{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px;align-items:center}
+.number input[type=number]{font-family:var(--mono);font-size:14px}
+#minutes,#folder{font-family:var(--mono)}
+.fallback{display:grid;gap:10px}
+.fallback>div{padding-top:10px;border-top:1px solid var(--line)}
+.fallback .mono,.fallback small{overflow-wrap:anywhere}
+.fallback small{display:block}
+dialog{inset:0 0 0 auto;margin:0;border:0;border-left:1px solid var(--line);width:min(580px,100%);max-width:100%;height:100%;max-height:100%;padding:0;color:var(--ink);background:var(--card);overscroll-behavior:contain}
+dialog::backdrop{background:#10182065}
+body:has(dialog[open]){overflow:hidden}
+.drawer-title{padding:18px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:3}
+.drawer-body{padding:22px 24px 50px}
+.drawer-body section{border-bottom:1px solid var(--line);padding-bottom:18px;gap:12px}
+.drawer-body small,.drawer-body code,.drawer-body .mono{overflow-wrap:anywhere}
+.drawer-body pre{font:12px/1.6 var(--mono);padding:12px}
+.drawer-body details+details{border-top:1px solid var(--line)}
+.drawer-body details p{margin:0 0 12px}
+.drawer-body .explain b{color:var(--ink)}
+#link-list .row{gap:6px;padding:7px 0;font-size:13px}
+#link-result{font-size:14px;overflow-wrap:anywhere}
+#open-help{font-size:14px}
+.empty{grid-column:1/-1}
+select:disabled,input:disabled{background:var(--tint);color:var(--muted);cursor:default;opacity:1}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
 @media(max-width:1040px){
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  header .wrap{gap:0;min-height:0;padding-top:15px}
- nav{order:3;width:100%;margin-top:8px}
+ header nav{order:3;width:100%;margin-top:8px}
+ #open-help{margin-left:18px}
  nav button{min-height:54px}
  .custom{grid-template-columns:1fr 1fr}
+ .custom button[data-remove]{margin:0}
+ .binding{grid-template-columns:85px 1fr 1.2fr 1fr}
 }
 @media(max-width:720px){
  .grid,.picks,.columns,.profile,.custom{grid-template-columns:minmax(0,1fr)}
  .picks{padding:0 15px}
- .pick{padding:12px 0;display:grid;grid-template-columns:86px 1fr;align-items:center}
+ .pick{padding:12px 0;display:grid;grid-template-columns:99px 1fr;align-items:center}
  .pick+.pick{border-left:0;border-top:1px solid var(--line)}
  .pick .mono{grid-column:2}
  .pick b{font-size:15px}
@@ -143,6 +201,17 @@ details summary{padding:10px 0;font-weight:600}
  .title{margin-bottom:16px}
  #updated{font-size:12px}
  .profile{gap:8px}
+ #connection{display:none}
+ #open-help{margin-left:auto;font-size:13px;padding:7px 9px}
+ #rules-nav{gap:6px}
+ .binding,.binding[data-scope=parent]{grid-template-columns:minmax(0,1fr);gap:9px}
+ .binding b{padding:0}
+ .binding label{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;font-size:13px}
+ .drawer-title,.drawer-body{padding:16px}
+ #savebar{padding:10px;gap:8px}
+ #savebar .row{gap:6px}
+ #savebar button{font-size:14px}
+ .title .row{gap:6px}
 }
 </style>
 </head>
@@ -153,8 +222,8 @@ details summary{padding:10px 0;font-weight:600}
 <button data-tab="pool" aria-current="page">Provider pool</button>
 <button data-tab="rules">Rules editor</button>
 <button data-tab="tester">Route tester</button>
-<button data-tab="setup">Setup</button>
 </nav><span id="connection" class="pip">Connecting</span>
+<button id="open-help" aria-haspopup="dialog" aria-controls="setup">Setup &amp; help</button>
 </div></header>
 <main class="wrap">
 <div id="notice" class="message" role="alert" hidden></div>
@@ -166,19 +235,62 @@ details summary{padding:10px 0;font-weight:600}
 <div id="cards" class="grid"></div>
 </section>
 <section id="rules" hidden>
-<div class="title"><h1>Rules editor</h1><p>Changes apply to new picks after saving.</p></div>
-<form id="editor" class="stack">
-<div class="panel stack"><h2>Provider access</h2><div id="families" class="row"></div>
-<h3>Excluded instances</h3><div id="excluded" class="columns"></div><p class="sub" id="additional"></p></div>
-<div class="columns">
-<div class="panel stack"><h2>Reserves &amp; cooldown</h2><div class="stack" id="reserves"></div>
-<label>Cooldown on limit (minutes)<input id="minutes" type="number" required min="1" max="525600"></label></div>
-<div class="panel stack"><h2>Score weights</h2><div class="stack" id="weights"></div></div>
+<div class="title"><h1>Rules editor</h1><p>Saving updates routing and the shared agent guide. Running tasks stay on their current provider.</p></div>
+<nav id="rules-nav" aria-label="Rule groups">
+<button data-group="routing" aria-current="page">Routing</button>
+<button data-group="limits">Quota &amp; handoff</button>
+<button data-group="tags-group">Tag rules</button>
+</nav>
+<p id="editor-loading" role="status">Loading routing preferences...</p>
+<form id="editor" class="stack" hidden>
+<div class="stack" id="routing">
+<div class="panel stack">
+<div class="subhead"><div><h2>Preferred orchestrator</h2>
+<p class="explain">The parent can warn you about a mismatch. It cannot switch an open thread.</p></div>
+<span class="kicker">Parent</span></div>
+<div id="parent-bind"></div>
 </div>
-<div class="panel stack"><div class="row between"><h2>Complexity profiles</h2><div id="levels" class="choice"></div></div>
-<div id="profiles"></div><p class="sub">Use auto for catalog selection. Leave reasoning blank for the provider default.</p></div>
-<div class="panel stack"><div class="row between"><h2>Custom rules</h2><button type="button" id="add">Add rule</button></div>
-<p class="sub">First match wins. Separate tags, keywords and preferred families with commas.</p><div id="custom"></div></div>
+<div class="panel stack">
+<div class="subhead"><div><h2>Executor locks</h2>
+<p class="explain">Pin a model across seats. A task-level lock takes priority over the global lock.</p></div>
+<span class="kicker">Children</span></div>
+<div id="bindings"></div>
+<p class="note"><b>Prompt overrides always win.</b> Next come matching tag rules, executor locks, default models and quota scores. Leave thought level at the provider default until T3 lists supported options.</p>
+</div>
+<details class="panel"><summary>Provider access</summary>
+<div class="stack"><div id="families" class="row"></div>
+<h3>Excluded instances</h3><div id="excluded" class="columns"></div><p class="sub" id="additional"></p></div></details>
+<details class="panel"><summary>Default models by complexity</summary>
+<div class="row between"><p class="explain">Auto selects from the provider catalog.</p><div id="levels" class="choice"></div></div>
+<div id="profiles"></div></details>
+</div>
+<div class="columns limits" id="limits" hidden>
+<div class="stack">
+<div class="panel stack"><h2>Quota reserves</h2>
+<p class="explain">Avoid seats below these levels when a healthier alternative exists.</p>
+<div id="reserves"></div></div>
+<div class="panel stack"><h2>Checkpoint handoff</h2>
+<p class="explain">At or below either threshold, finish the current step and save a checkpoint.</p>
+<div id="thresholds"></div>
+<label>Folder inside the router home<input id="folder" type="text" required maxlength="128" autocomplete="off" spellcheck="false"></label>
+<small>Use a single folder name with letters, digits, hyphens or underscores. Existing notes stay in their original folder.</small>
+</div>
+</div>
+<div class="stack">
+<div class="panel stack"><h2>Score weights</h2>
+<p class="explain">Higher weights give that metric more influence. Dispatch pressure subtracts points.</p>
+<div id="weights"></div></div>
+<div class="panel stack"><h2>Rate limit cooldown</h2>
+<label for="minutes">Default wait in minutes</label><div class="number">
+<input aria-label="Cooldown minutes" type="range" min="1" max="180" step="1" id="cooldown">
+<input id="minutes" type="number" required min="1" max="525600"></div>
+<small>A known provider reset time takes priority.</small></div></div>
+</div>
+<div class="panel stack" id="tags-group" hidden>
+<div class="row between"><h2>Custom rules</h2><button type="button" id="add">Add rule</button></div>
+<p class="explain">The first matching rule wins. Tags match exactly. Keywords match part of a tag. Separate multiple entries with commas, then select families in order of preference.</p>
+<div id="custom"></div>
+</div>
 <div class="panel row between" id="savebar"><span id="saved" role="status"></span><div class="row">
 <button type="button" id="discard">Discard</button><button class="primary" id="save">Save changes</button></div></div>
 </form></section>
@@ -187,14 +299,44 @@ details summary{padding:10px 0;font-weight:600}
 <div class="columns tester"><div class="panel stack">
 <h2>Task</h2><div class="choice" id="complexity"></div>
 <label>Tags<input id="tags" placeholder="architecture, review" autocomplete="off"></label>
-<label>Family lock<select id="lock"></select></label><button class="primary" id="run">Preview route</button>
+<label>Family override<select id="lock"></select></label>
+<div id="test-model" class="stack"></div>
+<button class="primary" id="run">Preview route</button><button id="reset-test">Reset overrides</button>
+<small>Use overrides to simulate a specific request. No saved rules or dispatch history will change.</small>
 </div><div id="result" class="panel stack" aria-live="polite"></div></div></section>
-<section id="setup" hidden>
-<div class="title"><h1>Setup</h1><p>Connect this installation to T3 Code.</p></div>
-<div class="stack"><div class="panel stack"><div class="row between"><h2>MCP configuration</h2><button id="copy">Copy JSON</button></div>
-<pre id="snippet" tabindex="0"></pre><p class="sub">Use Settings → Tools, or merge the t3-router entry under mcpServers in userdata/settings.json. Save and start a new thread.</p></div>
-<div class="panel stack"><div class="row between"><h2>Diagnostics</h2><button id="check">Run doctor</button></div><pre id="report"></pre></div></div></section>
 </main>
+<dialog id="setup" aria-labelledby="help-title">
+<div class="drawer-title row between"><h2 id="help-title">Setup &amp; help</h2><button id="close-help" autofocus>Close</button></div>
+<div class="drawer-body stack">
+<section class="stack">
+<div class="subhead"><h3>Managed instructions</h3><button id="toggle-links" disabled>Link rules</button></div>
+<p class="explain">The same guide serves every linked agent. We back up existing files and change only the marked block. Start a new thread after relinking.</p>
+<code id="guide-path"></code><div id="link-list"></div>
+<div id="link-result" role="status"></div>
+</section>
+<section class="stack">
+<h3>How routing works</h3>
+<div class="explain">
+<details open><summary>Find your providers</summary>
+<p>Add or enable providers under Settings &gt; Providers in T3 Code. The pool reads their local status snapshots every 15 seconds. Unknown windows earn no quota points. Recent work and rotation break ties.</p>
+<p>Models and reasoning options come from each provider's cache. Refresh the provider in T3 if a choice is missing. You can type a model ID when no catalog exists.</p></details>
+<details><summary>Choose a parent and lock executors</summary>
+<p>The parent classifies work and delegates it. Choose a preferred instance for a warning if the thread uses another. Locks select the family, model and reasoning used by children.</p>
+<p>A direct request such as “Use Codex for this task” overrides saved preferences for that task. Tag rules come next. Exact requests still require a healthy account and supported options. Try this in Route tester.</p></details>
+<details><summary>Set reserves and score weights</summary>
+<p><b>5-hour and weekly reserves</b> keep a seat in reserve if either window is below its floor. The router can still use it when all other choices are unavailable.</p>
+<p><b>5-hour and weekly weights</b> multiply each remaining percentage. Raise the weekly weight to protect a long-running plan.</p>
+<p><b>Reset urgency</b> rewards healthy seats that refill sooner. <b>Recent dispatch penalty</b> subtracts points for recent work, fading over 30 minutes. A fresh pick holds a seat for two minutes.</p>
+<p><b>Cooldown</b> is the default wait after a reported limit. Clearing a cooldown only removes the local hold. It cannot reset a provider's quota.</p></details>
+<details><summary>Hand off a long task</summary>
+<p><b>5-hour and weekly handoff thresholds</b> tell the child when to wrap up. At step boundaries it checks quota, saves progress, changed files, tests and next steps, then returns.</p>
+<p>After the child stops, the parent reads the note, reserves another eligible seat and continues unfinished work. Quota can lag. A hard stop may arrive before a checkpoint is saved.</p></details>
+</div></section>
+<section class="stack"><div class="row between"><h3>MCP configuration</h3><button id="copy">Copy JSON</button></div>
+<p class="explain">Run <code>t3-router install</code> for automatic setup. For manual setup search Settings for MCP. Use Tools or merge the entry under <code>mcpServers</code> in <code>userdata/settings.json</code>. Keep all other keys and open a new thread.</p>
+<pre id="snippet" tabindex="0"></pre></section>
+<section class="stack"><div class="row between"><h3>Diagnostics</h3><button id="check">Run doctor</button></div><pre id="report"></pre></section>
+</div></dialog>
 <script nonce="__NONCE__">
 "use strict";
 const $=id=>document.getElementById(id);
@@ -221,8 +363,10 @@ const paths={
 const icon=key=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${Object.hasOwn(paths,key)?paths[key]:paths.other}"/></svg>`;
 const tabs=document.querySelectorAll("[data-tab]");
 tabs.forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.tab)));
+$("open-help").insertAdjacentHTML("afterbegin",icon("setup"));
 $("refresh").insertAdjacentHTML("afterbegin",icon("refresh"));
 let statusData, draft, savedRules, profileLevel="medium", complexity="medium", tab="pool";
+let catalog=[], testChoice={model:null,thought_level:null};
 let loaded=0, sequence=0, timer, busy=false;
 async function api(path, body){
  const options={headers:{"X-Router-Token":"__TOKEN__"}};
@@ -302,9 +446,9 @@ async function refresh(){
    return `<div class="pick"><span class="kicker"><span class="steps">${levels.map((_,j)=>`<i class="${j<=i?"lit":""}"></i>`).join("")}</span>${title(level)} pick</span>
     <b>${p?h(p.providerInstanceId):"No eligible route"}</b><span class="mono">${p?h(p.model||"T3 default"):"Check rules and limits"}</span></div>`;
   }).join("");
-  const families=distinct(rows.map(r=>r.family));
-  options("filter",families);options("lock",families);
+  options("filter",distinct(rows.map(r=>r.family)));
   cards();
+  if(tab==="tester"||tab==="rules")await loadCatalog();
   if(tab==="tester")preview();
  }catch(e){$("connection").textContent="Offline";notice(e)}
  finally{busy=false;$("refresh").disabled=false}
@@ -330,9 +474,80 @@ function choices(id,items,selected,onpick,label=title){
  }));
 }
 function field(label,value,key,placeholder=""){
- return `<label>${label}<input data-field="${key}" value="${h(value)}" placeholder="${h(placeholder)}"></label>`;
+ return `<label><span>${h(label)}</span><input data-field="${key}" value="${h(value)}" placeholder="${h(placeholder)}"></label>`;
 }
-const families=()=>distinct([...statusData.instances.map(r=>r.family),...draft.allowed_families,...levels.flatMap(l=>Object.keys(draft.complexity_profiles[l]))]);
+const families=()=>distinct(catalog.map(i=>i.family));
+const familyEntries=f=>catalog.filter(i=>!f||i.family===f);
+function menu(label,key,items,selected,empty,disabled=false){
+ const value=selected??"";
+ const choices=items.map(item=>typeof item==="string"?[item,item]:item);
+ if(value&&!choices.some(([v])=>v===value))choices.push([value,value+" (not in cache)"]);
+ return `<label><span>${h(label)}</span><select data-field="${key}" ${disabled?"disabled":""}>
+  <option value="">${h(empty)}</option>
+  ${choices.map(([v,text])=>`<option value="${h(v)}" ${v===value?"selected":""}>${h(text)}</option>`).join("")}
+ </select></label>`;
+}
+function targetFields(entries,values,testing=false){
+ const models=distinct(entries.flatMap(i=>Object.keys(i.models)));
+ const model=values?.model==="auto"?null:values?.model;
+ const thought=values?.thought_level;
+ const opts=distinct(entries.flatMap(entry=>Object.entries(entry.models)
+   .filter(([slug])=>!model||slug===model).flatMap(([,levels])=>levels)));
+ const modelLabel=testing?"Model override":"Model", thoughtLabel=testing?"Thought override":"Thought level";
+ const modelHint=testing?"Use saved rules":"Auto";
+ if(values&&!models.length&&entries.length){
+  return field(modelLabel,model??"","model",modelHint)+field(thoughtLabel,thought??"","thought_level","Default");
+ }
+ return menu(modelLabel,"model",models,model,modelHint,!values)+
+  menu(thoughtLabel,"thought_level",opts,thought,testing?"Use saved rules":"Provider default",!values||(!opts.length&&!thought));
+}
+function bindings(){
+ const parent=draft.preferred_orchestrator;
+ const instances=catalog.map(i=>[i.instance_id,family(i.family)+" / "+i.instance_id]);
+ $("parent-bind").innerHTML=`<div class="binding" data-scope="parent">
+  ${menu("Parent instance","instance_id",instances,parent?.instance_id,"No preference")}
+  ${targetFields(catalog.filter(i=>i.instance_id===parent?.instance_id),parent)}
+ </div>`;
+ const choices=families().map(f=>[f,family(f)]);
+ $("bindings").innerHTML=["global",...levels].map(scope=>{
+  const lock=draft.locked_executors[scope];
+  const defaultLabel=scope==="global"?"No lock":"Use global";
+  return `<div class="binding" data-scope="${scope}" role="group" aria-label="${title(scope)} executor">
+   <b>${title(scope)}</b>${menu("Family","family",choices,lock?.family,defaultLabel)}
+   ${targetFields(familyEntries(lock?.family),lock)}</div>`;
+ }).join("");
+}
+function updateField(values,input){
+ const key=input.dataset.field;
+ values[key]=input.value.trim()||(key==="model"?"auto":null);
+ if(key==="model"&&input.tagName==="SELECT")values.thought_level=null;
+}
+function bindingChange(e){
+ const input=e.target, scope=input.closest(".binding").dataset.scope, key=input.dataset.field;
+ if(key==="instance_id"){
+  const entry=catalog.find(i=>i.instance_id===input.value);
+  draft.preferred_orchestrator=entry?{family:entry.family,instance_id:entry.instance_id,model:"auto",thought_level:null}:null;
+ }else if(key==="family"){
+  draft.locked_executors[scope]=input.value?{family:input.value,model:"auto",thought_level:null}:null;
+ }else{
+  const values=scope==="parent"?draft.preferred_orchestrator:draft.locked_executors[scope];
+  updateField(values,input);
+ }
+ dirty();
+ if(input.tagName==="SELECT"&&key!=="thought_level"){
+  bindings();
+  document.querySelector(`[data-scope="${scope}"] [data-field="${key}"]`).focus({preventScroll:true});
+ }
+}
+for(const id of ["parent-bind","bindings"])$(id).oninput=bindingChange;
+async function loadCatalog(){
+ const next=await api("catalog");
+ const changed=JSON.stringify(next)!==JSON.stringify(catalog);
+ catalog=next;
+ options("lock",families());
+ if(changed&&draft){bindings();profiles();access();custom()}
+ if(changed||!$("test-model").children.length)testFields();
+}
 function access(){
  const allowed=draft.allowed_families;
  choices("families",["",...families()],x=>x?allowed.includes(x):!allowed.length,x=>{
@@ -350,7 +565,7 @@ function sliders(id,values,percent){
  $(id).innerHTML=Object.entries(values).map(([key,n])=>{
   const max=percent?100:Math.max(n,key==="recent_dispatch_penalty"?30:2);
   return `<label><span class="slider">${h(labels[key])}<output>${n}${percent?"%":""}</output></span>
-  <input type="range" min="0" max="${max}" step="${percent||max>2?1:0.05}" value="${n}" data-key="${key}"></label>`;
+  <input type="range" min="0" max="${max}" step="${percent||key==="recent_dispatch_penalty"?1:0.05}" value="${n}" data-key="${key}"></label>`;
  }).join("");
  $(id).oninput=e=>{
   const input=e.target;
@@ -362,32 +577,48 @@ function profiles(){
  choices("levels",levels,l=>l===profileLevel,l=>{profileLevel=l;profiles()});
  const data=draft.complexity_profiles[profileLevel];
  $("profiles").innerHTML=families().map(f=>{
-  const p=data[f]||{model:"auto",thought_level:profileLevel};
+  const profile=Object.hasOwn(data,f)?data[f]:{model:"auto",thought_level:profileLevel};
   return `<div class="profile" data-family="${h(f)}"><b>${h(family(f))}</b>
-   ${field("Model",p.model,"model","auto")}${field("Thought level",p.thought_level??"","thought_level","Default")}</div>`;
- }).join("");
+   ${targetFields(familyEntries(f),profile)}</div>`;
+ }).join("")||'<small>No enabled instances found.</small>';
 }
 $("profiles").oninput=e=>{
- const input=e.target, f=input.closest(".profile").dataset.family;
+ const input=e.target,f=input.closest(".profile").dataset.family;
  const data=draft.complexity_profiles[profileLevel];
- data[f]??={model:"auto",thought_level:profileLevel};
- data[f][input.dataset.field]=input.value||(input.dataset.field==="model"?"auto":null);
+ if(!Object.hasOwn(data,f))data[f]={model:"auto",thought_level:profileLevel};
+ updateField(data[f],input);
+ dirty();
+ if(input.tagName==="SELECT"&&input.dataset.field==="model"){
+  profiles();
+  document.querySelector(`[data-family="${f}"] [data-field=model]`).focus({preventScroll:true});
+ }
 };
 function custom(){
  $("custom").innerHTML=draft.custom_rules.map((r,i)=>`<div class="custom" data-index="${i}">
  ${field("Tags",r.tags.join(", "),"tags","quick-edit")}
  ${field("Keywords",r.keywords.join(", "),"keywords","architecture")}
- <label>Complexity<select data-field="complexity"><option value="">Unchanged</option>
- ${levels.map(l=>`<option value="${l}" ${l===r.complexity?"selected":""}>${title(l)}</option>`).join("")}</select></label>
- ${field("Preferred families",r.preferred_families.join(", "),"preferred_families","claude, codex")}
- <button type="button" data-remove="${i}">Remove</button></div>`).join("")||'<small>No overrides configured.</small>';
+ ${menu("Complexity","complexity",levels.map(l=>[l,title(l)]),r.complexity,"Unchanged")}
+ <div class="stack">${menu("Preferred families","preferred_families",families().filter(f=>!r.preferred_families.includes(f)).map(f=>[f,family(f)]),"","Add family")}
+ <div class="choices">${r.preferred_families.map((f,index)=>`<button type="button" data-drop="${index}" aria-label="Remove ${h(family(f))} preference">${index+1}. ${h(family(f))} ×</button>`).join("")}</div></div>
+ <button type="button" data-remove="${i}">Remove</button></div>`).join("")||'<small>No custom rules. Add a rule to route by tag or keyword.</small>';
 }
 $("custom").oninput=e=>{
  const key=e.target.dataset.field;
- if(key)draft.custom_rules[e.target.closest(".custom").dataset.index][key]=key==="complexity"?(e.target.value||null):split(e.target.value);
+ if(!key)return;
+ const rule=draft.custom_rules[e.target.closest(".custom").dataset.index];
+ if(key==="preferred_families"){
+  if(e.target.value)rule.preferred_families.push(e.target.value);
+  custom();
+ }else rule[key]=key==="complexity"?(e.target.value||null):split(e.target.value);
+ dirty();
 };
 $("custom").onclick=e=>{
- if(e.target.hasAttribute("data-remove")){draft.custom_rules.splice(Number(e.target.dataset.remove),1);custom();dirty()}
+ if(e.target.hasAttribute("data-remove")){
+  draft.custom_rules.splice(Number(e.target.dataset.remove),1);
+ }else if(e.target.hasAttribute("data-drop")){
+  draft.custom_rules[e.target.closest(".custom").dataset.index].preferred_families.splice(Number(e.target.dataset.drop),1);
+ }else return;
+ custom();dirty();
 };
 $("add").onclick=()=>{
  draft.custom_rules.push({tags:[],keywords:[],preferred_families:[],complexity:null});
@@ -396,16 +627,38 @@ $("add").onclick=()=>{
 function edit(rules){
  savedRules=rules;
  draft=structuredClone(rules);
- access();profiles();custom();
+ bindings();access();profiles();custom();
  sliders("reserves",draft.reserve_floor_pct,true);sliders("weights",draft.weights,false);
- $("minutes").value=draft.cooldown_minutes_on_limit;
+ sliders("thresholds",draft.handoff_threshold_pct,true);
+ $("folder").value=draft.handoff_dir;
+ setMinutes(draft.cooldown_minutes_on_limit);
  $("saved").textContent="Saved rules";$("save").disabled=true;$("discard").disabled=true;
 }
 function dirty(){
  $("saved").textContent="Unsaved changes";$("save").disabled=false;$("discard").disabled=false;
 }
 $("editor").oninput=dirty;
-$("minutes").oninput=e=>draft.cooldown_minutes_on_limit=e.target.valueAsNumber;
+function setMinutes(n){
+ $("cooldown").max=Math.max(180,n);
+ $("cooldown").value=n;
+ $("minutes").value=n;
+ draft.cooldown_minutes_on_limit=n;
+}
+$("cooldown").oninput=e=>setMinutes(e.target.valueAsNumber);
+$("minutes").oninput=e=>{if(e.target.validity.valid)setMinutes(e.target.valueAsNumber)};
+$("folder").oninput=e=>draft.handoff_dir=e.target.value.trim();
+function showGroup(group){
+ document.querySelectorAll("[data-group]").forEach(button=>{
+  const active=button.dataset.group===group;
+  if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+  $(button.dataset.group).hidden=!active;
+ });
+}
+document.querySelectorAll("[data-group]").forEach(b=>b.onclick=()=>showGroup(b.dataset.group));
+$("editor").addEventListener("invalid",e=>{
+ const group=e.target.closest("#limits,#routing,#tags-group");
+ if(group)showGroup(group.id);
+},true);
 $("excluded").onchange=()=>{
  draft.denied_instances=[...$("excluded").querySelectorAll(":checked")].map(i=>i.value);
 };
@@ -426,23 +679,45 @@ $("editor").onsubmit=async e=>{
 function testLevels(){
  choices("complexity",levels,l=>l===complexity,l=>{complexity=l;testLevels();preview()});
 }
+function testFields(){
+ const entries=familyEntries($("lock").value);
+ $("test-model").innerHTML=targetFields(entries,testChoice,true);
+}
+$("test-model").oninput=e=>{
+ const input=e.target;
+ testChoice[input.dataset.field]=input.value.trim()||null;
+ if(input.tagName==="SELECT"&&input.dataset.field==="model"){
+  testChoice.thought_level=null;
+  testFields();
+  $("test-model").querySelector("[data-field=model]").focus({preventScroll:true});
+ }
+ queuePreview();
+};
 async function preview(){
  clearTimeout(timer);
  const request=++sequence;
  const familyLock=$("lock").value;
  try{
-  const p=await api("preview",{complexity,task_tags:split($("tags").value),only_families:familyLock?[familyLock]:null});
+  const p=await api("preview",{complexity,task_tags:split($("tags").value),prompt_override:{family:familyLock||null,...testChoice}});
   if(request!==sequence)return;
   $("result").innerHTML=`<div class="row between"><div><span class="kicker">${title(p.complexity)} · winner</span><h2 class="mono">${h(p.providerInstanceId)}</h2></div>
   <span class="score">${num(p.score)} pts</span></div>
   <h3>Delegate target</h3><pre>${h(JSON.stringify(p.target,null,2))}</pre>
   <h3>Score breakdown</h3><div>${Object.entries(p.score_breakdown).map(([key,n])=>`<div class="row between">${h(labels[key])}<strong>${n>0?"+":""}${num(n)}</strong></div>`).join("")}</div>
   <small>${h(p.reason)}</small>
-  <h3>Fallback order</h3>${p.fallback_candidates.map((c,i)=>`<div class="row between"><span class="mono">${i+1}. ${h(c.providerInstanceId)}</span><strong>${num(c.score)} pts</strong></div>`).join("")||'<small>No other eligible instances.</small>'}`;
+<h3>Fallback order</h3><div class="fallback">${p.fallback_candidates.map((c,i)=>`<div class="row between">
+   <span class="mono"><b>${i+1}. ${h(c.providerInstanceId)}</b><small>${h(c.model||"T3 default")}${c.thought_level?" / "+h(c.thought_level):""}</small></span><strong>${num(c.score)} pts</strong></div>`).join("")||'<small>No other eligible instances.</small>'}</div>`;
  }catch(e){if(request===sequence)$("result").textContent=e.message}
 }
-$("tags").oninput=()=>{clearTimeout(timer);sequence++;timer=setTimeout(preview,180)};
-$("lock").onchange=preview;$("run").onclick=preview;
+function queuePreview(){
+ clearTimeout(timer);sequence++;timer=setTimeout(preview,180);
+}
+$("tags").oninput=queuePreview;
+$("lock").onchange=()=>{
+ testChoice={model:null,thought_level:null};testFields();preview();
+};
+$("run").onclick=preview;
+$("reset-test").onclick=()=>{$("lock").value="";$("lock").onchange()};
 async function diagnostics(){
  $("check").disabled=true;
  try{const report=await api("doctor");$("report").textContent=report.lines.join("\n")}
@@ -457,9 +732,54 @@ $("copy").onclick=async()=>{
  }catch{
   const range=document.createRange();range.selectNodeContents($("snippet"));
   const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
-  notice(Error("Use Ctrl+C or Command+C to copy the selected JSON."));
+  $("copy").textContent="Select and copy";
  }
 };
+function showLinks(info,updated){
+ const entries=Object.entries(info.files);
+ const ready=entries.filter(([,state])=>state!=="missing");
+ const linked=ready.length>0&&ready.every(([,state])=>state==="linked");
+ const unsafe=ready.some(([,state])=>state==="unsafe");
+ $("guide-path").textContent=info.guide;
+ $("link-list").innerHTML=entries.map(([name,state])=>`<div class="row between"><span class="mono">${h(name)}</span>
+  <span class="badge ${state==="linked"?"":state==="unsafe"?"off":"warn"}">${h(state==="missing"?"No file":title(state))}</span></div>`).join("");
+ const toggle=$("toggle-links");
+ toggle.disabled=unsafe||!ready.length;
+ toggle.textContent=linked?"Unlink rules":"Link rules";
+ toggle.dataset.enable=String(!linked);
+ let message=updated?"Changes saved. Open a new T3 thread.":"";
+ if(!info.current)message="Run t3-router init to refresh the guide.";
+ if(!ready.length)message="Create your agent’s global file to enable linking. Only existing files are edited.";
+ if(unsafe)message="Check file links, encoding and marker pairs before editing.";
+ $("link-result").textContent=message;
+}
+async function links(enabled){
+ const button=$("toggle-links");button.disabled=true;
+ try{
+  const info=await api("links",enabled===undefined?undefined:{enabled});
+  showLinks(info,enabled!==undefined);
+  if(enabled!==undefined)diagnostics();
+ }catch(e){
+  $("link-result").textContent=e.message;
+  button.disabled=enabled===undefined;
+ }
+}
+$("toggle-links").onclick=()=>links($("toggle-links").dataset.enable==="true");
+$("open-help").onclick=async()=>{
+ const drawer=$("setup");
+ if(drawer.open)return;
+ drawer.showModal();drawer.scrollTop=0;
+ links();diagnostics();$("copy").disabled=true;
+ try{
+  $("snippet").textContent=JSON.stringify(await api("setup"),null,2);
+  $("copy").disabled=false;
+ }catch(e){$("snippet").textContent=e.message}
+};
+$("close-help").onclick=()=>$("setup").close();
+$("setup").onclick=e=>{
+ if(e.target===$("setup")&&e.clientX<$("setup").getBoundingClientRect().left)$("setup").close();
+};
+$("setup").onclose=()=>$("open-help").focus({preventScroll:true});
 async function openTab(next){
  notice();tab=next;
  tabs.forEach(b=>{
@@ -468,22 +788,20 @@ async function openTab(next){
   $(b.dataset.tab).hidden=!active;
  });
  try{
+  if(tab==="rules"||tab==="tester") await loadCatalog();
   if(tab==="rules"&&(!draft||$("save").disabled)){
-   $("editor").hidden=true;
    if(!statusData)statusData=await api("status");
-   edit(await api("rules"));$("editor").hidden=false;
+   const latest=await api("rules");
+   if(!draft||$("save").disabled)edit(latest);
+   $("editor-loading").hidden=true;$("editor").hidden=false;
   }
   if(tab==="tester"){testLevels();preview()}
-  if(tab==="setup"){
-   diagnostics();$("copy").disabled=true;
-   $("snippet").textContent=JSON.stringify(await api("setup"),null,2);$("copy").disabled=false;
-  }
  }catch(e){notice(e)}
 }
 tabs.forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
 refresh();
 setInterval(tick,1000);
-setInterval(()=>{if(!document.hidden&&(tab==="pool"||tab==="tester"))refresh()},15000);
+setInterval(()=>{if(!document.hidden)refresh()},15000);
 </script>
 </body>
 </html>

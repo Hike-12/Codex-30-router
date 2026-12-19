@@ -23,6 +23,7 @@ body{margin:16px}h1{font-size:18px}table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:8px;border-bottom:1px solid #8885;overflow-wrap:anywhere}
 meter{width:min(8vw,70px)}small{display:block;opacity:.8}
 section{display:flex;flex-wrap:wrap;gap:16px}section div{flex:1;min-width:100px;overflow-wrap:anywhere}
+p{overflow-wrap:anywhere}table{table-layout:fixed}code{font-size:13px}
 </style><h1>Provider pool</h1><section>"""
     ]
     for level, pick in status.top_picks.items():
@@ -32,6 +33,7 @@ section{display:flex;flex-wrap:wrap;gap:16px}section div{flex:1;min-width:100px;
                 escape(pick.providerInstanceId)
                 + "<small>"
                 + escape(pick.model or "T3 default")
+                + (" / " + escape(pick.thought_level) if pick.thought_level else "")
                 + "</small>"
             )
         parts.append(f"<div><strong>{escape(level.title())}</strong><br>{detail}</div>")
@@ -49,7 +51,17 @@ section{display:flex;flex-wrap:wrap;gap:16px}section div{flex:1;min-width:100px;
             f"<td>{_window(row.five_hour)}</td><td>{_window(row.weekly)}</td>"
             f"<td>{escape(state)}</td></tr>"
         )
+    thresholds = status.handoff_threshold_pct
+    locks = [
+        escape(
+            f"{level.title()} · {lock.family} / {lock.model} / {lock.thought_level or 'default'}"
+        )
+        for level, lock in status.locked_executors.items()
+        if lock
+    ]
     parts.append(
-        "</table><small>Snapshot · medium profile quotas · remaining at capture</small></html>"
+        f"</table><p><b>Handoff</b> · 5h at {thresholds.five_hour:g}% · weekly at {thresholds.weekly:g}%</p>"
+        f"<p><b>Executor locks</b><br><code>{'<br>'.join(locks) or 'Off'}</code></p>"
+        "<small>Snapshot · medium profile quotas · remaining at capture</small></html>"
     )
     return "".join(parts)
