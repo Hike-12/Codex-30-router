@@ -88,14 +88,18 @@ t3-router install
 
 ### Terminal command reference
 
-Run `t3-router list` to see all commands with their descriptions, flags and accepted values. Use `t3-router <command> --help` for a single command.
+Run `t3-router list` to see every command with its description, flags and accepted values. For one command, use `t3-router install --help` or `t3-router pick --help`. To try the command without updating your installed router, run it from the v0.5.3 tag.
+
+```powershell
+uvx --from "git+https://github.com/Hike-12/Codex-30-router.git@v0.5.3" t3-router list
+```
 
 ### Local control panel
 
 `t3-router ui` opens your browser on a free port at `127.0.0.1`. Use `t3-router ui --no-open` to print the URL only, or add `--port 8765` to choose a port. Use the exact printed address. Keep the terminal running and press Ctrl+C to stop. The page includes a temporary API token, so keep the page source private.
 
 - **Provider pool** refreshes every 15 seconds. Inspect quota, reset timers, recent work, and cooldowns. **Clear cooldown** removes only the local hold. It does not reset provider limits.
-- **Rules editor** lets you pick a preferred parent, lock a model across a family, set handoff thresholds and tune quota scoring. The menus use T3's cached models and reasoning choices. When a provider has no catalog, type its model ID. Saving validates `rules.json` and regenerates the guide.
+- **Rules editor** lets you pick a preferred parent, lock a model across a family, set handoff thresholds and tune quota scoring. Parent dropdowns use T3's cached model list and show the thought levels available for the selected model. If a parent has no cached catalog, refresh the provider in T3 after signing in. Executor fields accept manual model IDs and thought levels when no catalog is available. Saving validates `rules.json` and regenerates the guide.
 - **Route tester** previews the exact target, score components and fallbacks. Try tags or a family, model or reasoning override without taking a reservation.
 - **Setup & help** explains each setting, links or unlinks the guide, runs diagnostics and copies the current MCP configuration.
 
