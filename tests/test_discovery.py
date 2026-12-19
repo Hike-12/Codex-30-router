@@ -77,6 +77,29 @@ def test_disabled_builtin_and_unrelated_caches_are_ignored(paths):
     assert not entries[1].windows
 
 
+def test_stale_snapshots_cannot_reenable_opt_in_or_invalid_instances(paths, monkeypatch):
+    settings(
+        paths,
+        codex={"driver": "codex", "enabled": "broken"},
+        old={"driver": "opencode"},
+        active={"driver": "antigravity", "config": {"enabled": True}},
+        private={"driver": "claudeAgent", "usageAccess": "denied"},
+    )
+    stale = cache(paths, "old", driver="opencode")
+    invalid = cache(paths, "codex", driver="codex")
+    cache(paths, "private", window("weekly", 75), models=[{"slug": "model"}])
+    original = Path.open
+
+    def guard(path, *args, **kwargs):
+        assert path not in (stale, invalid)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guard)
+    active, private = discover(paths)
+    assert (active.id, private.id) == ("active", "private")
+    assert not private.windows and private.models[0].slug == "model"
+
+
 def test_bad_input_cannot_redirect_cache_reads(paths):
     settings(paths, **{"../secrets/auth": "codex", "safe": "claudeAgent"})
     cache(paths, "safe", window("session", 70), instanceId="wrong")

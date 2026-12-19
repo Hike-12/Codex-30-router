@@ -36,6 +36,24 @@ def test_earlier_reset_wins_with_equal_headroom(router, paths):
     assert router.pick_best_route("medium").providerInstanceId == "b"
 
 
+@pytest.mark.parametrize(
+    "flags",
+    [
+        {"availability": "unavailable"},
+        {"installed": False},
+        {"enabled": False},
+        {"auth": {"status": "unauthenticated", "email": "private-fixture"}},
+    ],
+)
+def test_unavailable_providers_are_visible_but_cannot_win(router, paths, flags):
+    settings(paths, a="claudeAgent", b="codex")
+    cache(paths, "a", window("session", 100), **flags)
+    status = router.get_quota_status()
+    assert status.instances[0].blocked_reason == "provider unavailable"
+    assert "private-fixture" not in status.model_dump_json()
+    assert router.pick_best_route("low").providerInstanceId == "b"
+
+
 def test_floors_relax_only_for_available_nonempty_instances(router, paths):
     settings(paths, a="claudeAgent", b="claudeAgent", c="claudeAgent", d="claudeAgent")
     cache(paths, "a", window("session", 99), window("weekly", 4))

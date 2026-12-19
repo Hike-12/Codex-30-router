@@ -15,6 +15,7 @@ import msgspec
 from . import RouterError
 
 SLUG = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
+# Mirror resolveProviderInstanceEnabled in T3's packages/contracts/src/settings.ts.
 _OPT_IN_DRIVERS = {"antigravity", "opencode", "cursor", "fx", "kiro", "muse", "pi"}
 
 
@@ -62,8 +63,8 @@ def settings_path(root: Path) -> Path:
     return direct if not primary.exists() and direct.is_file() else primary
 
 
-# These projections skip unrelated JSON values in the decoder. In particular,
-# environment, auth, messages, and the contents of provider homes stay opaque.
+# Only the public status flag is needed for sign-in. The decoder skips identity,
+# environment, messages and all unrelated fields. Provider homes are never opened.
 class _Settings(msgspec.Struct, rename="camel"):
     provider_instances: dict[str, msgspec.Raw] = {}
 
@@ -77,6 +78,12 @@ class _Entry(msgspec.Struct, rename="camel"):
     enabled: bool | None = None
     config: _Config | None = None
     usage_access: str | None = None
+
+    def is_enabled(self) -> bool:
+        nested = self.config.enabled if self.config else None
+        if self.enabled is False or nested is False:
+            return False
+        return self.enabled or nested or self.driver not in _OPT_IN_DRIVERS
 
 
 class Choice(msgspec.Struct):
@@ -122,12 +129,18 @@ class _Limits(msgspec.Struct, rename="camel"):
     unavailable: _Unavailable | None = None
 
 
+class _SignIn(msgspec.Struct):
+    status: str | None = None
+
+
 class _Snapshot(msgspec.Struct, rename="camel"):
     instance_id: str | None = None
     driver: str | None = None
     enabled: bool | None = None
     installed: bool | None = None
     status: str | None = None
+    availability: str | None = None
+    auth: _SignIn | None = None
     models: tuple[msgspec.Raw, ...] = ()
     usage_limits: msgspec.Raw = msgspec.Raw(b"null")
 
@@ -169,14 +182,14 @@ def _decode(raw: msgspec.Raw, schema: type[T]) -> T | None:
         return None
 
 
-def _entries(data: mmap.mmap) -> dict[str, _Entry]:
+def _entries(data: mmap.mmap) -> dict[str, _Entry | None]:
     settings = msgspec.json.decode(data, type=_Settings)
-    entries = {}
-    for key, value in settings.provider_instances.items():
-        entry = _decode(value, _Entry)
-        if entry and SLUG.fullmatch(key) and SLUG.fullmatch(entry.driver):
-            entries[key] = entry
-    return entries
+    # Keep the ID of a malformed entry so it cannot fall back to a stale built-in cache.
+    return {
+        key: _decode(value, _Entry)
+        for key, value in settings.provider_instances.items()
+        if SLUG.fullmatch(key)
+    }
 
 
 def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
@@ -186,7 +199,13 @@ def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
     if entry.enabled is None and cached.enabled is False:
         return None
     models = tuple(m for raw in cached.models if (m := _decode(raw, Model)) and m.slug.strip())
-    unavailable = cached.installed is False or cached.status in {"error", "disabled"}
+    unavailable = (
+        cached.enabled is False
+        or cached.installed is False
+        or cached.status in {"error", "disabled"}
+        or cached.availability == "unavailable"
+        or (cached.auth is not None and cached.auth.status == "unauthenticated")
+    )
     instance = Instance(key, entry.driver, models, unavailable=unavailable)
     if entry.usage_access == "denied":
         return instance
@@ -220,12 +239,9 @@ def discover(paths: Paths) -> list[Instance]:
 
     result = []
     for key, entry in entries.items():
-        nested = entry.config.enabled if entry.config else None
-        if entry.enabled is False or nested is False:
+        if entry is None or not SLUG.fullmatch(entry.driver) or not entry.is_enabled():
             continue
         cached = _read_cache(paths.t3, key, entry)
-        if not (cached or entry.enabled or nested or entry.driver not in _OPT_IN_DRIVERS):
-            continue
         result.append(cached or Instance(key, entry.driver))
 
     # T3 can omit the two built-in enabled instances from its sparse settings.
