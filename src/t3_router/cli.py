@@ -121,6 +121,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     setup = subcommands.add_parser("install", help="Verify MCP and register it in T3 Code")
     setup.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     setup.add_argument("--yes", "-y", action="store_true", help="Skip confirmation")
+    subcommands.add_parser(
+        "update", help="Update with uv or pipx, or identify an editable checkout"
+    )
     subcommands.add_parser("status", help="Show quota and preview all three complexity levels")
     ui = subcommands.add_parser("ui", help="Open the local routing control panel")
     ui.add_argument("--port", type=int, default=0, help="Loopback port (default: auto)")
@@ -143,6 +146,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     subcommands.add_parser("serve", help="Start FastMCP on stdin/stdout")
     args = parser.parse_args(argv)
     try:
+        if args.command == "update":
+            from .update import update
+
+            update()
+            return 0
         router = Router(Paths.discover())
         if args.command == "serve":
             from .server import build_server
