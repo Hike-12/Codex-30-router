@@ -10,7 +10,7 @@ from . import RouterError
 from .discovery import Paths
 from .quota import Allowance
 from .router import QuotaStatus, Router
-from .rules import LEVELS
+from .rules import LEVELS, PromptOverride
 
 
 def _duration(seconds: int | None) -> str:
@@ -143,6 +143,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--only-family", action="append", help="Restrict eligible families, repeatable"
     )
     pick.add_argument("--exclude-instance", action="append", default=[], help="Skip an instance")
+    pick.add_argument("--family", help="Explicit family override for this pick")
+    pick.add_argument("--instance", help="Explicit provider instance ID")
+    pick.add_argument("--model", help="Explicit model slug")
+    pick.add_argument("--thought-level", help="Required reasoning choice for this pick")
     subcommands.add_parser("serve", help="Start FastMCP on stdin/stdout")
     args = parser.parse_args(argv)
     try:
@@ -178,8 +182,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             return doctor(router, capabilities_stdin=args.capabilities_stdin)
         elif args.command == "pick":
+            from pydantic import ValidationError
+
+            from .storage import invalid_document
+
+            try:
+                override = PromptOverride(
+                    family=args.family,
+                    instance_id=args.instance,
+                    model=args.model,
+                    thought_level=args.thought_level,
+                )
+            except ValidationError as exc:
+                raise invalid_document("prompt override", exc) from None
             result = router.pick_best_route(
-                args.complexity, args.tag, args.only_family, args.exclude_instance
+                args.complexity, args.tag, args.only_family, args.exclude_instance, override
             )
             print(result.model_dump_json(indent=2))
     except RouterError as exc:

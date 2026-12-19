@@ -9,9 +9,20 @@ from pydantic import BaseModel, Field
 
 from . import RouterError
 from .discovery import Instance, Paths, discover, family_name
-from .models import Target, select_target
+from .models import Target, model_catalog, policy_target
 from .quota import Quota, quota_for
-from .rules import LEVELS, Complexity, InstanceId, Name, Rules, read_rules, update_rules
+from .rules import (
+    LEVELS,
+    Complexity,
+    InstanceId,
+    Name,
+    Orchestrator,
+    Policy,
+    PromptOverride,
+    Rules,
+    read_rules,
+    update_rules,
+)
 from .state import Activity, Event, Outcome, State
 from .storage import locked, write_document
 
@@ -30,6 +41,7 @@ class Candidate(BaseModel):
 class Pick(Candidate):
     complexity: Complexity
     fallback_candidates: list[Candidate]
+    parent_warning: str | None = None
 
 
 Ranked = tuple[tuple[int, int, float, int, str], Candidate]
@@ -58,6 +70,12 @@ class Status(Quota):
 class QuotaStatus(BaseModel):
     instances: list[Status]
     top_picks: dict[Complexity, Candidate | None]
+
+
+class CatalogEntry(BaseModel):
+    instance_id: str
+    family: str
+    models: dict[str, list[str]]
 
 
 def _percent(value: float | None) -> str:
@@ -90,36 +108,36 @@ class _Ranking:
 
     def evaluate(
         self,
-        level: Complexity,
-        preferred: list[str],
+        policy: Policy,
         only: set[str] | None = None,
         exclude: Sequence[str] = (),
     ) -> tuple[list[Status], list[Candidate]]:
         rows = []
         healthy: list[Ranked] = []
         reserve: list[Ranked] = []
+        preferred = policy.preferred
         for instance in self.instances:
             key, family = instance.id, instance.family
-            profile = self.rules.complexity_profiles.for_task(level, family)
-            target = select_target(instance, level, profile)
+            target = policy_target(instance, self.rules, policy)
             model = target.get("model") if target else None
             quota = quota_for(instance, model, self.now, self.rules.quota_max_age_minutes)
             activity = self.state.activity(key, self.now)
             blocked = None
             if (
-                not self.rules.allows(key, family)
+                not self.rules.allows(key, family, policy.prompt)
+                or (policy.lock and policy.lock.family != family)
                 or key in exclude
                 or (only is not None and family not in only)
             ):
                 blocked = "filtered"
             elif instance.problem:
                 blocked = "provider unavailable"
-            elif not target:
-                blocked = "model unavailable"
             elif activity.cooldown_seconds:
                 blocked = "cooldown"
             elif quota.exhausted:
                 blocked = "quota exhausted"
+            elif not target:
+                blocked = "model or reasoning unavailable"
 
             row = Status(
                 providerInstanceId=key,
@@ -139,8 +157,8 @@ class _Ranking:
             # Reservations beat score so a parallel burst uses distinct healthy instances.
             order = self.state.order
             priority = (
-                activity.active_reservations,
                 preferred.index(family) if family in preferred else len(preferred),
+                activity.active_reservations,
                 -row.score,
                 -order.index(key) if key in order else -len(order),
                 key,
@@ -168,20 +186,25 @@ class _Ranking:
         task_tags: Sequence[str],
         only_families: list[str] | None,
         exclude_instances: Sequence[str],
+        prompt_override: PromptOverride | None,
     ) -> Pick:
         only = None if only_families is None else {family_name(f) for f in only_families}
-        level, preferred = self.rules.match(complexity, task_tags)
-        rows, candidates = self.evaluate(level, preferred, only, exclude_instances)
+        policy = self.rules.resolve(complexity, task_tags, prompt_override)
+        rows, candidates = self.evaluate(policy, only, exclude_instances)
         if not candidates:
             waits = [delay for row in rows if (delay := row.retry_delay()) is not None]
             reason = (
                 f"Earliest known retry after cooldown or quota reset in {min(waits)}s."
                 if waits
-                else ("Check T3 providers, allowed families, model preferences, and quota status.")
+                else (
+                    "Check provider access, executor locks, supported models and reasoning options."
+                )
             )
             raise RouterError(f"No eligible T3 instance. {reason}")
         best = candidates[0]
-        return Pick(**best.model_dump(), complexity=level, fallback_candidates=candidates[1:])
+        return Pick(
+            **best.model_dump(), complexity=policy.level, fallback_candidates=candidates[1:]
+        )
 
 
 @dataclass
@@ -195,13 +218,19 @@ class Router:
         now = self.clock()
         return _Ranking(instances, rules, State.load(self.paths.router, now), now)
 
+    def catalog(self) -> list[CatalogEntry]:
+        return [
+            CatalogEntry(instance_id=i.id, family=i.family, models=model_catalog(i))
+            for i in discover(self.paths)
+        ]
+
     def get_quota_status(self) -> QuotaStatus:
         """Show all enabled instances, medium-profile quota, and picks without reserving."""
         ranking = self._ranking()
         picks: dict[Complexity, Candidate | None] = {}
         rows = []
         for level in LEVELS:
-            statuses, candidates = ranking.evaluate(level, [])
+            statuses, candidates = ranking.evaluate(ranking.rules.resolve(level))
             if level == "medium":
                 rows = statuses
             picks[level] = candidates[0] if candidates else None
@@ -213,11 +242,26 @@ class Router:
         task_tags: Sequence[str] = (),
         only_families: list[str] | None = None,
         exclude_instances: Sequence[str] = (),
+        prompt_override: PromptOverride | None = None,
+        current_orchestrator: Orchestrator | None = None,
     ) -> Pick:
-        """Reserve the best instance. Pass the returned target to T3 delegate_task verbatim."""
+        """Reserve a route. Set prompt_override only for explicit user choices. Delegate with target verbatim."""
         with locked(self.paths.router):
             ranking = self._ranking()
-            best = ranking.route(complexity, task_tags, only_families, exclude_instances)
+            best = ranking.route(
+                complexity, task_tags, only_families, exclude_instances, prompt_override
+            )
+            parent = ranking.rules.preferred_orchestrator
+            current = current_orchestrator
+            if (
+                parent
+                and current
+                and (
+                    current.family != parent.family
+                    or parent.differs(current.instance_id, current.model, current.thought_level)
+                )
+            ):
+                best.parent_warning = "Current parent differs from the preferred orchestrator. The thread stays on its current parent."
             ranking.state.append(
                 Event(
                     instance_id=best.providerInstanceId,
@@ -236,8 +280,11 @@ class Router:
         task_tags: Sequence[str] = (),
         only_families: list[str] | None = None,
         exclude_instances: Sequence[str] = (),
+        prompt_override: PromptOverride | None = None,
     ) -> Pick:
-        return self._ranking().route(complexity, task_tags, only_families, exclude_instances)
+        return self._ranking().route(
+            complexity, task_tags, only_families, exclude_instances, prompt_override
+        )
 
     def clear_cooldown(self, instance_id: InstanceId) -> None:
         with locked(self.paths.router):

@@ -1,5 +1,6 @@
 """Validate routing policy and apply partial updates without losing other preferences."""
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -16,10 +17,29 @@ Family = Annotated[InstanceId, AfterValidator(family_name)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 Percent = Annotated[float, Field(ge=0, le=100)]
 Weight = Annotated[float, Field(ge=0, le=1000)]
+LockKey = Literal["global", "low", "medium", "high"]
+
+
+def _portable_name(value: str) -> str:
+    if re.fullmatch(r"CON|PRN|AUX|NUL|(?:COM|LPT)[0-9]", value, re.IGNORECASE):
+        raise ValueError("use a portable name, not a Windows device name")
+    return value
+
+
+TaskId = Annotated[
+    str,
+    StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"),
+    AfterValidator(_portable_name),
+]
 
 
 class Reserve(Document):
     five_hour: Percent = 10
+    weekly: Percent = 5
+
+
+class Threshold(Document):
+    five_hour: Percent = 5
     weekly: Percent = 5
 
 
@@ -33,6 +53,32 @@ class Weights(Document):
 class Profile(Document):
     model: Name = "auto"
     thought_level: Name | None = None
+
+
+class Orchestrator(Profile):
+    family: Family
+    instance_id: InstanceId
+
+    def differs(self, instance_id: str, model: str | None, thought: str | None) -> bool:
+        return (
+            self.instance_id != instance_id
+            or (self.model != "auto" and model not in (None, "auto", self.model))
+            or (self.thought_level is not None and thought not in (None, self.thought_level))
+        )
+
+
+class Executor(Profile):
+    family: Family
+
+
+class PromptOverride(Document):
+    """Only set fields the user explicitly requested for this task."""
+
+    family: Family | None = None
+    instance_id: InstanceId | None = None
+    model: Name | None = None
+    thought_level: Name | None = None
+    complexity: Complexity | None = None
 
 
 def profiles(level: Complexity) -> dict[str, Profile]:
@@ -78,26 +124,78 @@ class Rules(Document):
     allowed_instances: list[InstanceId] = Field(default_factory=list)
     denied_instances: list[InstanceId] = Field(default_factory=list)
     reserve_floor_pct: Reserve = Field(default_factory=Reserve)
+    handoff_threshold_pct: Threshold = Field(default_factory=Threshold)
+    handoff_dir: TaskId = "handoffs"
+    preferred_orchestrator: Orchestrator | None = None
+    locked_executors: dict[LockKey, Executor | None] = Field(default_factory=dict)
+    prompt_override_note: Literal[
+        "user prompt override > custom tag rules > locked executor > complexity defaults > quota score"
+    ] = "user prompt override > custom tag rules > locked executor > complexity defaults > quota score"
     weights: Weights = Field(default_factory=Weights)
     cooldown_minutes_on_limit: int = Field(default=30, ge=1, le=525600)
     quota_max_age_minutes: int = Field(default=30, ge=1, le=10080)
     complexity_profiles: Profiles = Field(default_factory=Profiles)
     custom_rules: list[CustomRule] = Field(default_factory=list)
 
-    def allows(self, instance_id: str, family: str) -> bool:
+    def allows(self, instance_id: str, family: str, override: PromptOverride | None = None) -> bool:
+        if override and override.family and override.family != family:
+            return False
+        if override and override.instance_id:
+            return override.instance_id == instance_id
         return (
-            family not in self.denied_families
-            and instance_id not in self.denied_instances
-            and (not self.allowed_families or family in self.allowed_families)
+            instance_id not in self.denied_instances
             and (not self.allowed_instances or instance_id in self.allowed_instances)
+            and (
+                bool(override and override.family)
+                or (
+                    family not in self.denied_families
+                    and (not self.allowed_families or family in self.allowed_families)
+                )
+            )
         )
 
-    def match(self, level: Complexity, task_tags: Sequence[str]) -> tuple[Complexity, list[str]]:
+    def resolve(
+        self,
+        level: Complexity,
+        task_tags: Sequence[str] = (),
+        override: PromptOverride | None = None,
+    ) -> "Policy":
+        prompt = override or PromptOverride()
         tags = {tag.strip().casefold() for tag in task_tags}
-        for rule in self.custom_rules:
-            if rule.matches(tags):
-                return rule.complexity or level, rule.preferred_families
-        return level, []
+        rule = next((rule for rule in self.custom_rules if rule.matches(tags)), None)
+        level = prompt.complexity or (rule.complexity if rule else None) or level
+        preferred = rule.preferred_families if rule else []
+        lock = self.locked_executors.get(level) or self.locked_executors.get("global")
+        if prompt.instance_id or prompt.family or prompt.model:
+            preferred = []
+        if lock and (
+            preferred
+            or prompt.instance_id
+            or prompt.model
+            or (prompt.family and prompt.family != lock.family)
+        ):
+            lock = None
+        return Policy(level=level, preferred=preferred, lock=lock, prompt=prompt)
+
+
+class Policy(Document):
+    level: Complexity
+    preferred: list[str]
+    lock: Executor | None
+    prompt: PromptOverride
+
+    def profile(self, rules: Rules, family: str) -> Profile:
+        base = rules.complexity_profiles.for_task(self.level, family)
+        if self.lock and self.lock.family == family:
+            base = self.lock
+        return Profile(
+            model=self.prompt.model or base.model,
+            thought_level=self.prompt.thought_level or base.thought_level,
+        )
+
+    @property
+    def exact_thought(self) -> bool:
+        return bool(self.prompt.thought_level or (self.lock and self.lock.thought_level))
 
 
 def _merge(current: dict[str, object], patch: dict[str, object]) -> None:

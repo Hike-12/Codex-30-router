@@ -1,11 +1,12 @@
 """Resolve profile preferences to native T3 target fields from a cached catalog."""
 
+from collections.abc import Iterator
 from typing import NotRequired
 
 from typing_extensions import TypedDict
 
 from .discovery import Instance, Model
-from .rules import Complexity, Profile
+from .rules import Complexity, Policy, Profile, Rules
 
 
 class Target(TypedDict):
@@ -30,9 +31,9 @@ def _automatic(instance: Instance, level: Complexity) -> Model | None:
     return next((m for m in instance.models if m.is_default), instance.models[0])
 
 
-def _reasoning(model: Model, level: str) -> dict[str, str]:
+def _reasoning(model: Model) -> Iterator[tuple[str, str]]:
     if model.capabilities is None:
-        return {}
+        return
     for descriptor in model.capabilities.option_descriptors:
         if descriptor.role == "mode":
             continue
@@ -45,9 +46,15 @@ def _reasoning(model: Model, level: str) -> dict[str, str]:
         }:
             continue
         for choice in descriptor.options:
-            if choice.id.casefold() == level.casefold():
-                return {descriptor.id: choice.id}
-    return {}
+            yield descriptor.id, choice.id
+
+
+def model_catalog(instance: Instance) -> dict[str, list[str]]:
+    """Expose only selectable model slugs and supported reasoning choices."""
+    return {
+        model.slug: list(dict.fromkeys(value for _, value in _reasoning(model)))
+        for model in instance.models
+    }
 
 
 def select_target(instance: Instance, level: Complexity, profile: Profile) -> Target | None:
@@ -67,7 +74,20 @@ def select_target(instance: Instance, level: Complexity, profile: Profile) -> Ta
     if model:
         target["model"] = model.slug
         if profile.thought_level:
-            options = _reasoning(model, profile.thought_level)
-            if options:
-                target["options"] = options
+            for key, value in _reasoning(model):
+                if value.casefold() == profile.thought_level.casefold():
+                    target["options"] = {key: value}
+                    break
+    return target
+
+
+def policy_target(instance: Instance, rules: Rules, policy: Policy) -> Target | None:
+    profile = policy.profile(rules, instance.family)
+    target = select_target(instance, policy.level, profile)
+    if policy.exact_thought and target and not target.get("options"):
+        return None
+    # A model-only override must not route an unknown slug to an unrelated family.
+    prompt = policy.prompt
+    if prompt.model and not (instance.models or prompt.family or prompt.instance_id):
+        return None
     return target

@@ -12,7 +12,7 @@ from pydantic import Field, ValidationError
 from . import RouterError
 from .doctor import diagnose
 from .router import Router
-from .rules import Complexity, Family, InstanceId, Name
+from .rules import Complexity, Family, InstanceId, Name, PromptOverride
 from .storage import Document
 
 MAX_BODY = 256 * 1024
@@ -22,6 +22,7 @@ class Preview(Document):
     complexity: Complexity
     task_tags: list[Name] = Field(default_factory=list, max_length=100)
     only_families: list[Family] | None = None
+    prompt_override: PromptOverride | None = None
 
 
 class Clear(Document):
@@ -119,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
         match self.command, self.path:
             case "GET", "/api/status":
                 result = router.get_quota_status().model_dump_json()
+            case "GET", "/api/catalog":
+                result = json.dumps([entry.model_dump() for entry in router.catalog()])
             case "GET", "/api/rules":
                 result = router.get_rules().model_dump_json()
             case "GET", "/api/doctor":
@@ -132,7 +135,10 @@ class Handler(BaseHTTPRequestHandler):
             case "POST", "/api/preview":
                 query = Preview.model_validate(body)
                 result = router.preview_route(
-                    query.complexity, query.task_tags, query.only_families
+                    query.complexity,
+                    query.task_tags,
+                    query.only_families,
+                    prompt_override=query.prompt_override,
                 ).model_dump_json()
             case "POST", "/api/clear-cooldown":
                 router.clear_cooldown(Clear.model_validate(body).instance_id)
