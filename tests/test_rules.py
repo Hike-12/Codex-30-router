@@ -77,3 +77,24 @@ def test_failed_replace_leaves_complete_previous_rules(paths, monkeypatch):
         update_rules(paths.router, {"denied_instances": []})
     assert read_rules(paths.router) == previous
     assert not list(paths.router.glob(".router-*"))
+
+
+def test_transient_windows_sharing_violation_keeps_the_update(paths, monkeypatch):
+    old = update_rules(paths.router, {"allowed_families": ["codex"]})
+    replace = Path.replace
+    attempts = []
+
+    def busy_once(source, target):
+        attempts.append(source)
+        if len(attempts) == 1:
+            assert read_rules(paths.router) == old
+            busy = PermissionError()
+            busy.winerror = 32
+            raise busy
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", busy_once)
+    updated = update_rules(paths.router, {"weights": {"weekly": 0.75}})
+    assert len(attempts) == 2
+    assert read_rules(paths.router) == updated
+    assert updated.weights.weekly == 0.75 and updated.allowed_families == ["codex"]

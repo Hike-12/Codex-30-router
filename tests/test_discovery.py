@@ -110,6 +110,24 @@ def test_bad_input_cannot_redirect_cache_reads(paths):
         discover(paths)
 
 
+def test_linked_files_and_credential_filenames_are_never_opened(paths, monkeypatch):
+    settings(paths, work="codex", credentials="codex", tokens="codex")
+    private = paths.t3 / "private-fixture"
+    private.write_text("unrelated fixture")
+    (paths.t3 / "caches" / "work.json").hardlink_to(private)
+    for name in ("credentials", "tokens"):
+        cache(paths, name, driver="codex")
+    original = Path.open
+
+    def guard(path, *args, **kwargs):
+        assert path == paths.settings
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guard)
+    instances = discover(paths)
+    assert len(instances) == 3 and all(not i.windows for i in instances)
+
+
 @pytest.mark.parametrize("platform", ["win32", "darwin"])
 def test_home_app_support_and_override(tmp_path, monkeypatch, platform):
     monkeypatch.setattr(sys, "platform", platform)

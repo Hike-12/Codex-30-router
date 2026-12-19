@@ -2,6 +2,7 @@
 
 import os
 import stat
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -56,6 +57,19 @@ def read_document(path: Path, schema: type[D]) -> D:
         raise RouterError(f"Cannot read {path.name}. Check file permissions.") from None
 
 
+def _replace(temporary: Path, path: Path) -> None:
+    # A concurrent Windows reader can briefly deny replacement of the old file.
+    for delay in (0.01, 0.03, 0.1):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(delay)
+    temporary.replace(path)
+
+
 def write_document(path: Path, document: Document) -> None:
     # Windows requires closing the temporary file before replacing the destination.
     temporary: Path | None = None
@@ -65,7 +79,7 @@ def write_document(path: Path, document: Document) -> None:
             stream.write(document.model_dump_json(indent=2).encode("utf-8") + b"\n")
             stream.flush()
             os.fsync(stream.fileno())
-        temporary.replace(path)
+        _replace(temporary, path)
     finally:
         if temporary:
             temporary.unlink(missing_ok=True)
