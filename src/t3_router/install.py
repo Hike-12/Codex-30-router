@@ -1,11 +1,7 @@
 """Verify the stdio launch and register just the router in T3 Code settings."""
 
 import asyncio
-import os
 import re
-import stat
-from datetime import UTC, datetime
-from pathlib import Path
 
 import msgspec
 
@@ -13,7 +9,7 @@ from . import RouterError
 from .discovery import discover
 from .router import Router
 from .server import TOOLS, launch_parameters, mcp_config, verify_server
-from .storage import locked, write_bytes
+from .storage import backup_file, locked, read_regular, write_bytes
 
 
 def initialize(router: Router, dry_run: bool, *, fresh: bool = False) -> None:
@@ -26,18 +22,6 @@ def initialize(router: Router, dry_run: bool, *, fresh: bool = False) -> None:
         f"Found {len(instances)} enabled T3 instances. Verified {len(TOOLS)} MCP tools over stdio."
     )
     print(f"Rules{' (dry run)' if dry_run else ''}  {router.paths.router / 'rules.json'}")
-
-
-def _read(path: Path) -> bytes | None:
-    if path.resolve() != path.absolute():
-        raise RouterError("Refusing to install through a linked settings path.")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return None
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 32 * 1024 * 1024:
-        raise RouterError("Expected a regular settings.json file up to 32 MiB.")
-    return path.read_bytes()
 
 
 # msgspec validates the object and gives us exact lengths for opaque values.
@@ -83,20 +67,10 @@ def _merge(data: bytes, registration: object) -> bytes:
         ) from None
 
 
-def _backup(path: Path, original: bytes) -> Path:
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    with os.fdopen(os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
-        file.write(original)
-        file.flush()
-        os.fsync(file.fileno())
-    return backup
-
-
 def install(router: Router, dry_run: bool, yes: bool) -> None:
     path = router.paths.settings
     try:
-        original = _read(path)
+        original = read_regular(path)
         entry = mcp_config(router)["mcpServers"]["t3-router"]
         merged = _merge(original if original is not None else b"{}\n", entry)
         print(f"T3 settings  {path}")
@@ -124,7 +98,7 @@ def install(router: Router, dry_run: bool, yes: bool) -> None:
 
         initialize(router, False, fresh=original is None)
         with locked(router.paths.router):
-            if router.paths.settings != path or _read(path) != original:
+            if router.paths.settings != path or read_regular(path) != original:
                 raise RouterError(
                     "T3 settings changed during installation. Retry t3-router install."
                 )
@@ -133,7 +107,7 @@ def install(router: Router, dry_run: bool, yes: bool) -> None:
             else:
                 path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 if original is not None:
-                    print(f"Backup  {_backup(path, original)}")
+                    print(f"Backup  {backup_file(path, original)}")
                 write_bytes(path, merged)
                 print("Registered t3-router.")
     except OSError:

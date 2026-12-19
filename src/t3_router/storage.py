@@ -1,10 +1,11 @@
-"""The router owns two JSON files and serializes read-modify-write operations."""
+"""Atomic writes and shared checks for local router files."""
 
 import os
 import stat
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TypeVar
@@ -55,6 +56,31 @@ def read_document(path: Path, schema: type[D]) -> D:
         raise invalid_document(path.name, exc) from None
     except OSError:
         raise RouterError(f"Cannot read {path.name}. Check file permissions.") from None
+
+
+def read_regular(path: Path, limit: int = 32 * 1024 * 1024) -> bytes | None:
+    """Refuse linked files and directories before reading or replacing user content."""
+    try:
+        if path.resolve() != path.absolute():
+            raise RouterError(f"Refusing a linked path for {path.name}.")
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+            raise RouterError(f"Expected a regular {path.name} file up to {limit // 1024} KiB.")
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except (OSError, RuntimeError):
+        raise RouterError(f"Cannot read {path.name}. Check links and permissions.") from None
+
+
+def backup_file(path: Path, original: bytes) -> Path:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
+    backup = path.with_name(f"{path.name}.bak-{stamp}")
+    with os.fdopen(os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+        file.write(original)
+        file.flush()
+        os.fsync(file.fileno())
+    return backup
 
 
 def _replace(temporary: Path, path: Path) -> None:

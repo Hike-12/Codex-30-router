@@ -21,6 +21,10 @@ ROUTER_TOOLS = (
     "pick_best_route",
     "record_dispatch",
     "report_rate_limit",
+    "check_run_health",
+    "save_handoff",
+    "read_handoff",
+    "clear_handoff",
     "get_rules",
     "update_rules",
 )
@@ -45,7 +49,17 @@ def build_server(router: Router) -> FastMCP:
         annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
     )
     for name in ROUTER_TOOLS:
-        server.add_tool(getattr(router, name), name=name, structured_output=True)
+        server.add_tool(
+            getattr(router, name),
+            name=name,
+            structured_output=True,
+            annotations=ToolAnnotations(
+                readOnlyHint=name
+                in {"get_rules", "get_quota_status", "check_run_health", "read_handoff"},
+                destructiveHint=name in {"clear_handoff", "save_handoff", "update_rules"},
+                openWorldHint=False,
+            ),
+        )
     return server
 
 

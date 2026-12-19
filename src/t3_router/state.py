@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .rules import Complexity, InstanceId
+from .rules import Complexity, InstanceId, Policy, TaskId
 from .storage import Document, read_document
 
 Outcome = Literal["ok", "rate_limited", "error"]
@@ -21,6 +21,18 @@ class Event(Document):
     complexity: Complexity | None
     outcome: Outcome | Literal["reserved"]
     model: str | None = None
+    task_id: TaskId | None = None
+
+
+class Run(Document):
+    """Model context survives reservation expiry without holding a seat or storing prompts."""
+
+    instance_id: InstanceId
+    model: str | None
+    at: float
+    policy: Policy
+    only: list[str] | None
+    excluded: list[str]
 
 
 class Activity(Document):
@@ -35,11 +47,13 @@ class State(Document):
     cooldowns: dict[InstanceId, float] = Field(default_factory=dict)
     # Most recently used first, retained after the short dispatch log expires.
     order: list[InstanceId] = Field(default_factory=list)
+    runs: dict[TaskId, Run] = Field(default_factory=dict)
 
     @classmethod
     def load(cls, directory: Path, now: float) -> "State":
         state = read_document(directory / "state.json", cls)
         state.cooldowns = {key: end for key, end in state.cooldowns.items() if end > now}
+        state.runs = {key: run for key, run in state.runs.items() if 0 <= now - run.at < 7 * 86400}
         state.events = [
             event
             for event in state.events
@@ -78,6 +92,7 @@ class State(Document):
         cooldown_seconds: int,
         model: str | None = None,
         complexity: Complexity | None = None,
+        task_id: TaskId | None = None,
     ) -> Activity:
         # Replace one matching reservation. A completion after its TTL still counts.
         matched = next(
@@ -86,6 +101,7 @@ class State(Document):
                 for event in self.events
                 if event.outcome == "reserved"
                 and event.instance_id == key
+                and (task_id is None or event.task_id == task_id)
                 and (complexity is None or complexity == event.complexity)
                 and (model is None or event.model is None or model == event.model)
             ),
@@ -94,6 +110,9 @@ class State(Document):
         if matched:
             self.events.remove(matched)
             complexity = matched.complexity
+            task_id = matched.task_id
+        if task_id and task_id in self.runs and self.runs[task_id].instance_id == key:
+            del self.runs[task_id]
         self.append(
             Event(
                 instance_id=key,

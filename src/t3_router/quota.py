@@ -7,7 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from .discovery import Instance, Window
-from .rules import Reserve, Weights
+from .rules import Reserve, Threshold, Weights
 
 FIVE_HOURS = 5 * 3600
 WEEK = 7 * 24 * 3600
@@ -29,6 +29,16 @@ class Quota(BaseModel):
     stale: bool = False
     exhausted: bool = False
     retry_after_seconds: int | None = None
+
+    def low_windows(self, threshold: Threshold) -> list[tuple[str, Allowance]]:
+        return [
+            (label, allowance)
+            for label, allowance, floor in (
+                ("5-hour", self.five_hour, threshold.five_hour),
+                ("weekly", self.weekly, threshold.weekly),
+            )
+            if allowance.remaining_pct is not None and allowance.remaining_pct <= floor
+        ]
 
     def is_below_reserve(self, reserve: Reserve) -> bool:
         short = self.five_hour.remaining_pct

@@ -76,7 +76,7 @@ def test_init_and_status(paths, capsys):
     settings(paths, team="claudeAgent")
     assert main(["init", "--dry-run"]) == 0
     output = capsys.readouterr().out
-    assert "Verified 7 MCP tools" in output
+    assert "Verified 11 MCP tools" in output
     config = json.loads(output[output.index("{") :])["mcpServers"]["t3-router"]
     assert Path(config["command"]).is_absolute()
     assert config["args"][-1] == "serve"
@@ -120,7 +120,7 @@ def test_fastmcp_skips_project_dotenv(paths, monkeypatch, tmp_path):
     build_server(Router(paths))
 
 
-def test_all_seven_tools_through_stdio(paths):
+def test_all_eleven_tools_through_stdio(paths):
     settings(paths, team="claudeAgent", alternate="codex")
     cache(
         paths,
@@ -153,6 +153,10 @@ def test_all_seven_tools_through_stdio(paths):
                 "pick_best_route",
                 "record_dispatch",
                 "report_rate_limit",
+                "check_run_health",
+                "save_handoff",
+                "read_handoff",
+                "clear_handoff",
             }
             assert all(tool.outputSchema for tool in listing.tools)
             app = next(t for t in listing.tools if t.name == "get_dashboard_html")
@@ -180,18 +184,41 @@ def test_all_seven_tools_through_stdio(paths):
             assert invalid.isError and "weights.weekly" in invalid.content[0].text
             status = await call("get_quota_status")
             assert len(status["instances"]) == 2
-            pick = await call("pick_best_route", complexity="high", task_tags=["architecture"])
+            pick = await call(
+                "pick_best_route",
+                complexity="high",
+                task_tags=["architecture"],
+                task_id="issue-27",
+                prompt_override={"family": "claude"},
+            )
             assert pick["target"] == {
                 "providerInstanceId": "team",
                 "model": "claude-opus-test",
                 "options": {"effort": "high"},
             }
+            health = await call("check_run_health", instance_id="team", task_id="issue-27")
+            assert health["status"] == "ok"
+            saved = await call(
+                "save_handoff",
+                task_id="issue-27",
+                summary="Started",
+                completed=["Found issue"],
+                modified_files=["a.py"],
+                next_steps=["Add test"],
+                from_instance="team",
+                test_status="pending",
+            )
+            assert saved["result"] == health["handoff_path"]
+            assert "Add test" in (await call("read_handoff", task_id="issue-27"))["result"]
+            assert (await call("clear_handoff", task_id="issue-27"))["result"] is True
+            assert (await session.call_tool("clear_handoff", {"task_id": "../escape"})).isError
             report = await call(
                 "record_dispatch",
                 instance_id="team",
                 complexity=pick["complexity"],
                 model=pick["model"],
                 outcome="ok",
+                task_id="issue-27",
             )
             assert report["recent_dispatch_count"] == 1 and report["active_reservations"] == 0
             limited = await call("report_rate_limit", instance_id="team", reset_after_seconds=90)
