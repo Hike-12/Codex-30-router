@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from . import RouterError
 from .discovery import Instance, Paths, discover, family_name
 from .handoffs import Handoff, Handoffs, Items, Text
-from .models import Target, model_catalog, policy_target
+from .models import Target, model_catalog, policy_target, select_target
 from .quota import Quota, quota_for
 from .rules import (
     LEVELS,
@@ -23,6 +23,7 @@ from .rules import (
     Name,
     Orchestrator,
     Policy,
+    Profile,
     PromptOverride,
     Rules,
     TaskId,
@@ -99,6 +100,7 @@ class CatalogEntry(BaseModel):
     display_name: str | None = None
     family: str
     models: dict[str, list[str]]
+    automatic_model: str | None = None
 
 
 def _percent(value: float | None) -> str:
@@ -247,15 +249,19 @@ class Router:
         return _Ranking(instances, rules, State.load(self.paths.router, now), now)
 
     def catalog(self) -> list[CatalogEntry]:
-        return [
-            CatalogEntry(
-                instance_id=i.id,
-                display_name=i.display_name,
-                family=i.family,
-                models=model_catalog(i),
+        entries = []
+        for instance in discover(self.paths):
+            automatic = select_target(instance, "medium", Profile())
+            entries.append(
+                CatalogEntry(
+                    instance_id=instance.id,
+                    display_name=instance.display_name,
+                    family=instance.family,
+                    models=model_catalog(instance),
+                    automatic_model=automatic.get("model") if automatic else None,
+                )
             )
-            for i in discover(self.paths)
-        ]
+        return entries
 
     def get_quota_status(self) -> QuotaStatus:
         """Show all enabled instances, medium-profile quota, and picks without reserving."""

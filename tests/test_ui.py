@@ -172,8 +172,15 @@ def test_ui_catalog_exposes_only_model_ids_and_reasoning(panel, paths):
             "display_name": None,
             "family": "claude",
             "models": {"sonnet": ["medium"]},
+            "automatic_model": "sonnet",
         },
-        {"instance_id": "b", "display_name": None, "family": "claude", "models": {}},
+        {
+            "instance_id": "b",
+            "display_name": None,
+            "family": "claude",
+            "models": {},
+            "automatic_model": None,
+        },
     ]
     assert request(panel, "/api/catalog")[0] == 403
 

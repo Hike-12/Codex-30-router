@@ -10,6 +10,15 @@
   navigation: auto;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 70%, var(--bg)) transparent;
+}
+
+@media (forced-colors: active) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+}
+
 /* Tweakcn Minimal Editorial tokens — warm paper light, obsidian dark */
 :root {
   color-scheme: light;
@@ -449,9 +458,7 @@ header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 header .wrap { min-height: 60px; gap: 24px; }
@@ -498,28 +505,6 @@ nav button[aria-current] {
   nav button:hover:not([aria-current]) { color: var(--ink); background: var(--tint); border-color: transparent; }
 }
 .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--green);
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--green-soft);
-}
-.status-pill::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.status-pill.offline {
-  color: var(--red);
-  background: var(--red-soft);
-}
 
 /* Main */
 main { padding: 32px 0 72px; }
@@ -729,19 +714,30 @@ button.clear { width: 100%; color: var(--accent-ink); border-color: var(--line);
 
 /* Rules Editor */
 #rules-nav {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  background: var(--tint);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 20px;
 }
 #rules-nav button {
-  min-height: 34px;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 6px 0;
   font-size: 13px;
 }
+#rules-nav button[aria-current],
+#rules-nav button:hover:not([aria-current]) {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+#rules-nav button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: var(--accent);
+}
+.catalog-note { grid-column: 1 / -1; }
 .subhead {
   display: flex;
   align-items: flex-start;
@@ -992,7 +988,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 720px) {
   .grid, .picks, .columns, .profile, .custom { grid-template-columns: minmax(0, 1fr); }
   .pick + .pick { border-left: 0; border-top: 1px solid var(--line); }
-  .status-pill { display: none; }
+  #rules-nav { gap: 12px; }
   nav { justify-content: space-between; }
   nav button { flex: 1; padding: 6px 8px; font-size: 12.5px; }
   nav svg { display: none; }
@@ -1019,7 +1015,6 @@ body:has(dialog[open]) { overflow: hidden; }
       <button type="button" data-tab="tester">Route tester</button>
     </nav>
     <div class="header-right">
-      <span id="connection" class="status-pill">Connecting</span>
       <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch color theme" title="Switch color theme"></button>
       <button type="button" id="open-help" aria-haspopup="dialog" aria-controls="setup">Setup &amp; help</button>
     </div>
@@ -1065,9 +1060,8 @@ body:has(dialog[open]) { overflow: hidden; }
           <div class="subhead">
             <div>
               <h2>Preferred orchestrator</h2>
-              <p class="explain">The parent can warn you about a mismatch. It cannot switch an open thread.</p>
+              <p class="explain">Warn when the active parent differs from this preference.</p>
             </div>
-            <span class="kicker">Parent</span>
           </div>
           <div id="parent-bind"></div>
         </div>
@@ -1077,7 +1071,6 @@ body:has(dialog[open]) { overflow: hidden; }
               <h2>Executor locks</h2>
               <p class="explain">Pin a model across seats. A task-level lock takes priority over the global lock.</p>
             </div>
-            <span class="kicker">Children</span>
           </div>
           <div id="bindings"></div>
           <p class="note"><b>Prompt overrides always win.</b> Next come matching tag rules, executor locks, default models and quota scores. Leave thought level at the provider default until T3 lists supported options.</p>
@@ -1304,7 +1297,7 @@ $("refresh").insertAdjacentHTML("afterbegin", icon("refresh"));
 /* State */
 let statusData, draft, savedRules, profileLevel = "medium", complexity = "medium", tab = "pool";
 let catalog = [], filterFamily = "", testFamily = "", testChoice = { model: null, thought_level: null };
-let loaded = 0, sequence = 0, timer, busy = false, openDropdown = null, ddSeq = 0;
+let loaded = 0, sequence = 0, timer, busy = false, refreshFailed = false, openDropdown = null, ddSeq = 0;
 
 /* Custom accessible dropdown engine */
 function closeAllDropdowns(returnFocus = false) {
@@ -1553,9 +1546,8 @@ async function refresh() {
     const rows = statusData.instances;
     $("summary").textContent = `${rows.length} enabled · ${rows.filter(r => !r.blocked_reason && !r.below_reserve).length} eligible · ${rows.filter(r => r.cooldown_seconds).length} cooling down`;
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
-    if ($("connection").textContent === "Offline") notice();
-    $("connection").textContent = "Local";
-    $("connection").classList.remove("offline");
+    if (refreshFailed) notice();
+    refreshFailed = false;
     $("picks").innerHTML = levels.map((level, i) => {
       const p = statusData.top_picks[level];
       const heading = p ? pickHeading(p) : "No eligible route";
@@ -1573,8 +1565,7 @@ async function refresh() {
     if (tab === "tester" || tab === "rules") await loadCatalog();
     if (tab === "tester") preview();
   } catch (e) {
-    $("connection").textContent = "Offline";
-    $("connection").classList.add("offline");
+    refreshFailed = true;
     notice(e);
   } finally {
     busy = false;
@@ -1648,6 +1639,14 @@ function handleBindingPick(scope, key, val) {
 
 function bindings() {
   const parent = draft.preferred_orchestrator;
+  const entry = catalog.find(i => i.instance_id === parent?.instance_id);
+  const models = Object.keys(entry?.models ?? {});
+  const model = parent?.model === "auto" ? null : parent?.model;
+  const selectedModel = model || entry?.automatic_model;
+  const levelsForModel = models.includes(selectedModel) ? entry.models[selectedModel] : [];
+  const catalogNote = !parent ? "" : !models.length
+    ? "No model list for this instance. Check its sign-in and refresh it in T3 Code."
+    : !levelsForModel.length ? "No thought levels advertised for this model." : "";
   const instances = catalog.map(i => ({
     value: i.instance_id,
     label: displayName(i) || familyLabel(i.family),
@@ -1655,7 +1654,9 @@ function bindings() {
   }));
   $("parent-bind").innerHTML = `<div class="binding" data-scope="parent">
     ${menu("Parent instance", "instance_id", instances, parent?.instance_id, "No preference")}
-    ${targetFields(catalog.filter(i => i.instance_id === parent?.instance_id), parent)}
+    ${menu("Model", "model", models, model, "Auto", !parent || (!models.length && !model), true)}
+    ${menu("Thought level", "thought_level", levelsForModel, parent?.thought_level, "Provider default", !parent || (!levelsForModel.length && !parent.thought_level), true)}
+    ${catalogNote ? `<p class="explain catalog-note">${catalogNote}</p>` : ""}
   </div>`;
   wireDropdowns($("parent-bind"), (key, val) => handleBindingPick("parent", key, val));
 
