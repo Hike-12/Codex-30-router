@@ -137,6 +137,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     init.add_argument("--dry-run", action="store_true", help="Verify without writing router files")
     subcommands.add_parser("status", help="Show quota and preview all three complexity levels")
+    ui = subcommands.add_parser("ui", help="Open the local routing control panel")
+    ui.add_argument("--port", type=int, default=0, help="Loopback port (default: auto)")
+    ui.add_argument(
+        "--no-open", action="store_true", help="Print the URL without opening a browser"
+    )
     check = subcommands.add_parser("doctor", help="Check provider health without changing state")
     check.add_argument(
         "--capabilities-stdin",
@@ -162,6 +167,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             _init(router, args.dry_run)
         elif args.command == "status":
             _status(router.get_quota_status())
+        elif args.command == "ui":
+            from .ui import serve_ui
+
+            serve_ui(router, args.port, args.no_open)
         elif args.command == "doctor":
             from .doctor import doctor
 

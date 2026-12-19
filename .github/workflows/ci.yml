@@ -23,13 +23,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install . pytest
       - run: python -m pytest -q
-      - name: Verify the installed CLI and MCP server in isolated homes
+      - name: Check init, doctor and the installed loopback UI in isolated homes
         shell: python
         run: |
           import os
           import subprocess
+          import sys
           from pathlib import Path
           from tempfile import TemporaryDirectory
+          from urllib.request import urlopen
 
           with TemporaryDirectory() as temp:
               home = Path(temp) / "T3 Home"
@@ -43,3 +45,15 @@ jobs:
               subprocess.run(["t3-router", "init"], check=True, cwd=temp)
               assert (router / "rules.json").is_file()
               subprocess.run(["t3-router", "doctor"], check=True, cwd=temp)
+              with subprocess.Popen(
+                  [sys.executable, "-m", "t3_router", "ui", "--no-open"], cwd=temp,
+                  stdout=subprocess.PIPE, text=True,
+              ) as panel:
+                  try:
+                      url = panel.stdout.readline().split()[1]
+                      assert url.startswith("http://127.0.0.1:")
+                      with urlopen(url, timeout=10) as response:
+                          assert response.status == 200
+                          assert b"Provider pool" in response.read()
+                  finally:
+                      panel.terminate()
