@@ -29,14 +29,14 @@ class Quota(BaseModel):
     stale: bool = False
     exhausted: bool = False
 
-    def below_reserve(self, reserve: Reserve) -> bool:
+    def is_below_reserve(self, reserve: Reserve) -> bool:
         short = self.five_hour.remaining_pct
         long = self.weekly.remaining_pct
         return (short is not None and short < reserve.five_hour) or (
             long is not None and long < reserve.weekly
         )
 
-    def score(self, weights: Weights, pressure: float) -> float:
+    def weighted_score(self, weights: Weights, pressure: float) -> float:
         urgency = (self.five_hour.urgency(FIVE_HOURS) + self.weekly.urgency(WEEK)) / 2
         return (
             weights.five_hour * (self.five_hour.remaining_pct or 0)

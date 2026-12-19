@@ -21,8 +21,8 @@ def test_weighted_headroom_reset_and_penalty(paths):
     assert available.five_hour.reset_after_seconds == 3600
     assert available.weekly.reset_after_seconds == 302400
     # 36 short + 24 weekly + 4.4 urgency - 8 for one recent dispatch.
-    assert available.score(Weights(), 1) == pytest.approx(56.4)
-    assert available.score(Weights(reset_urgency=0), 0) == pytest.approx(60)
+    assert available.weighted_score(Weights(), 1) == pytest.approx(56.4)
+    assert available.weighted_score(Weights(reset_urgency=0), 0) == pytest.approx(60)
 
 
 def test_unknown_stale_and_malformed_snapshots(paths):

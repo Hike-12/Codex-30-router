@@ -1,5 +1,6 @@
 """Validate routing policy and apply partial updates without losing other preferences."""
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -91,7 +92,7 @@ class Rules(Document):
             and (not self.allowed_instances or instance_id in self.allowed_instances)
         )
 
-    def match(self, level: Complexity, task_tags: list[str]) -> tuple[Complexity, list[str]]:
+    def match(self, level: Complexity, task_tags: Sequence[str]) -> tuple[Complexity, list[str]]:
         tags = {tag.strip().casefold() for tag in task_tags}
         for rule in self.custom_rules:
             if rule.matches(tags):
