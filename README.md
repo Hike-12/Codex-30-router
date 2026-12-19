@@ -10,18 +10,18 @@ Pick a T3 Code provider, model, and reasoning level for each delegated task. Wit
 
 In [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md), open **Settings > Providers** and set up each authorized instance. Five Claude seats need five configured instances, each with its own [Claude config directory](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-claude.md). T3 also supports [separate Codex homes](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-codex.md). Check that T3 shows the usage windows you expect.
 
-Run the installer on the machine that runs your T3 agents. [uv](https://docs.astral.sh/uv/getting-started/installation/) handles Python and the isolated environment.
+Run the installer on the machine that runs your T3 agents. Check that `git --version` works or [install Git](https://git-scm.com/downloads). [uv](https://docs.astral.sh/uv/getting-started/installation/) handles Python and the isolated environment. Save any pending T3 settings edits first.
 
 ### macOS
 
 If needed, install uv with `brew install uv` or use the [standalone installer](https://docs.astral.sh/uv/getting-started/installation/#standalone-installer). Run these commands in Terminal.
 
 ```sh
-uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+uv tool install --python 3.13 git+https://github.com/Hike-12/Codex-30-router.git
 export PATH="$(uv tool dir --bin):$PATH"
 uv tool update-shell
-t3-router init
-t3-router ui
+t3-router install
+t3-router doctor
 ```
 
 ### Windows
@@ -42,18 +42,34 @@ Install the router. The first PATH line covers Astral's default directory and th
 
 ```powershell
 $env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
-uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+uv tool install --python 3.13 git+https://github.com/Hike-12/Codex-30-router.git
 $env:Path = "$(uv tool dir --bin);$env:Path"
 uv tool update-shell
-t3-router init
-t3-router ui
+t3-router install
+t3-router doctor
 ```
 
-Reopen your terminal after `uv tool update-shell`. To update an earlier install from this repository, close T3 Code and any running router panels first. Windows locks running launchers. Use a separate terminal, then reopen T3 Code and start a new thread.
+### Register the server
+
+On either OS, confirm the path shown by `t3-router install`. It verifies the seven MCP tools, creates missing rules, and adds or replaces only `mcpServers.t3-router`. Set `T3_HOME` first if you use a custom T3 data directory. Start a **new thread** in T3 Code and paste the [orchestrator prompt](ORCHESTRATOR_PROMPT.md).
+
+- `t3-router install --dry-run` previews the change and checks stdio without writing files.
+- `t3-router install --yes` skips the confirmation prompt for unattended setup.
+- Before changing existing settings, the router saves a timestamped `settings.json.bak-<timestamp>` beside the file. **Keep backups private** because they contain the original settings, including any tokens. The router refuses malformed JSON. An unchanged registration needs no backup.
+
+### Update
+
+Close T3 Code and running router panels first, especially on Windows where running executables can be locked. In a separate terminal, run `t3-router update`, then open a **new T3 Code thread**. The command reports the version and available Git revision before and after.
+
+- With uv, it runs `uv tool upgrade t3-router` and retries a failed upgrade with a forced reinstall from the Git URL below.
+- If you installed with `pipx install git+https://github.com/Hike-12/Codex-30-router.git`, it runs `pipx upgrade t3-router`.
+- Editable installs stay under your control. Check `git status` and run `git pull --ff-only` from a clean checkout when ready.
+
+**Upgrading from the earlier ZIP installer or a version without these commands?** Run this once on either OS, then use `t3-router update` for future releases.
 
 ```sh
-uv tool install --reinstall --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
-t3-router init --dry-run
+uv tool install --force --reinstall --python 3.13 git+https://github.com/Hike-12/Codex-30-router.git
+t3-router install
 ```
 
 ### Local control panel
@@ -65,7 +81,9 @@ t3-router init --dry-run
 - **Route tester** previews the exact delegation target, score components, and fallbacks for saved rules. It leaves reservations and dispatch history untouched.
 - **Setup** shows diagnostics and copies the configuration for the current installation. No web build or extra packages are needed.
 
-### Connect to T3 Code
+### Manual connection (optional)
+
+Skip these setup steps if `t3-router install` succeeded.
 
 1. `t3-router init` verifies seven tools over stdio, creates missing rules, and prints JSON. Use `init --dry-run` to skip file creation. The panel's **Setup** tab provides the same JSON.
 2. In T3 Code, search Settings for **MCP**. Under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md), add a local server named `t3-router` using the absolute command, arguments and environment from the snippet.
@@ -135,7 +153,7 @@ Edit `~/.t3-router/rules.json` or use `get_rules` and `update_rules`. Changes ap
 
 The router reads provider metadata and usage windows from `~/.t3/userdata/settings.json` and `~/.t3/caches/<instanceId>.json`. It also checks Windows AppData and macOS Application Support. Set `T3_HOME` to the T3 data directory before `init` for a custom location. It never opens provider credential files or calls provider APIs. Rules and a bounded, locked `state.json` live under `~/.t3-router` (override with `T3_ROUTER_HOME`).
 
-[GitHub Actions](https://github.com/Hike-12/Codex-30-router/actions/workflows/ci.yml) runs pytest and smoke-tests `init`, `doctor` and the local UI on macOS and Windows with Python 3.11 and 3.13.
+[GitHub Actions](https://github.com/Hike-12/Codex-30-router/actions/workflows/ci.yml) runs pytest and smoke-tests `install`, `init`, `doctor` and the local UI on macOS and Windows with Python 3.11 and 3.13.
 
 From a checkout with Python 3.11+, use `pipx install .` for a persistent install or `uvx --from . t3-router status` for a preview. For development, run these commands in a virtual environment.
 
