@@ -1,0 +1,66 @@
+"""The stdio server and the client check used by init."""
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.server import Settings
+from mcp.shared.exceptions import McpError
+
+from . import RouterError
+from .router import Router
+
+TOOLS = (
+    "get_quota_status",
+    "pick_best_route",
+    "record_dispatch",
+    "report_rate_limit",
+    "get_rules",
+    "update_rules",
+)
+
+
+def build_server(router: Router) -> FastMCP:
+    # FastMCP v1 otherwise opens the current project's .env at startup.
+    Settings.model_config["env_file"] = None
+    server = FastMCP("t3-router", log_level="WARNING")
+    for name in TOOLS:
+        server.add_tool(getattr(router, name), name=name, structured_output=True)
+    return server
+
+
+def launch_parameters(router: Router) -> StdioServerParameters:
+    # Preserve the virtual environment's interpreter path, including symlinks on macOS.
+    python = Path(sys.executable).absolute()
+    launcher = python.with_name("t3-router.exe" if os.name == "nt" else "t3-router")
+    env = {"T3_HOME": str(router.paths.t3)}
+    if os.environ.get("T3_ROUTER_HOME"):
+        env["T3_ROUTER_HOME"] = str(router.paths.router)
+    if launcher.is_file():
+        return StdioServerParameters(command=str(launcher), args=["serve"], env=env)
+    return StdioServerParameters(
+        command=str(python),
+        args=["-P", "-m", "t3_router", "serve"],
+        env=env,
+    )
+
+
+async def verify_server(params: StdioServerParameters) -> None:
+    try:
+        async with (
+            asyncio.timeout(30),
+            stdio_client(params) as streams,
+            ClientSession(*streams) as client,
+        ):
+            await client.initialize()
+            result = await client.list_tools()
+    except (OSError, McpError, ExceptionGroup):
+        raise RouterError(
+            "Could not start the stdio server. Check the t3-router installation and try again."
+        ) from None
+    if {tool.name for tool in result.tools} != set(TOOLS):
+        raise RouterError("The installed MCP server exposes an unexpected set of tools.")
