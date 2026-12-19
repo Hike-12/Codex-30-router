@@ -171,3 +171,66 @@ def test_hard_link_is_rejected(paths, agents, tmp_path):
     with pytest.raises(RouterError):
         set_links(paths.router, True)
     assert private.read_bytes() == b"private-fixture"
+
+
+def test_running_server_syncs_valid_manual_edits_and_preserves_invalid_ones(paths, monkeypatch):
+    from threading import Event
+
+    from t3_router import rules
+
+    router = Router(paths)
+    router.update_rules({})
+    guide = paths.router / GUIDE
+    old = guide.read_bytes()
+    path = paths.router / "rules.json"
+    path.write_bytes(b'{"weights":')
+    applied = Event()
+    original = rules.update_rules
+
+    def synced(directory, patch):
+        result = original(directory, patch)
+        applied.set()
+        return result
+
+    monkeypatch.setattr(rules, "update_rules", synced)
+    with rules.maintain_guide(paths.router, interval=0.02):
+        assert guide.read_bytes() == old
+        path.write_bytes(b'{"handoff_threshold_pct":{"weekly":9}}')
+        assert applied.wait(5)
+        assert b"9% weekly" in guide.read_bytes()
+        assert next(paths.router.glob(GUIDE + ".bak-*")).read_bytes() == old
+
+
+def test_stdio_applies_only_validated_linked_instructions_and_honors_dry_run(paths):
+    import asyncio
+
+    from mcp import ClientSession
+    from mcp.client.stdio import stdio_client
+
+    from t3_router.server import launch_parameters
+
+    settings(paths, team="codex")
+    agent = Path.home() / ".codex" / "AGENTS.md"
+    agent.parent.mkdir()
+    agent.write_bytes(b"private-fixture")
+    set_links(paths.router, True)
+    router = Router(paths)
+    guide = paths.router / GUIDE
+    original = guide.read_bytes()
+    guide.write_bytes(b"private-fixture")
+    assert main(["install", "--dry-run"]) == 0
+    assert guide.read_bytes() == b"private-fixture"
+
+    async def handshake():
+        async with (
+            asyncio.timeout(40),
+            stdio_client(launch_parameters(router)) as streams,
+            ClientSession(*streams) as client,
+        ):
+            return (await client.initialize()).instructions
+
+    instructions = asyncio.run(handshake())
+    assert instructions == original.decode()
+    assert "private-fixture" not in instructions and "check_run_health" in instructions
+    set_links(paths.router, False)
+    assert not asyncio.run(handshake())

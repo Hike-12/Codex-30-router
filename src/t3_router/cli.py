@@ -2,15 +2,17 @@
 
 import argparse
 import json
+import os
 import shutil
 import sys
 from collections.abc import Sequence
+from contextlib import nullcontext
 
 from . import RouterError
 from .discovery import Paths
 from .quota import Allowance
 from .router import QuotaStatus, Router
-from .rules import LEVELS, PromptOverride
+from .rules import LEVELS, PromptOverride, maintain_guide
 
 
 def _duration(seconds: int | None) -> str:
@@ -163,7 +165,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "serve":
             from .server import build_server
 
-            build_server(router).run(transport="stdio")
+            verify_only = os.environ.get("T3_ROUTER_VERIFY_ONLY") == "1"
+            with nullcontext() if verify_only else maintain_guide(router.paths.router):
+                build_server(router).run(transport="stdio")
         elif args.command == "init":
             from .install import initialize
             from .server import mcp_config
@@ -187,7 +191,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "ui":
             from .ui import serve_ui
 
-            serve_ui(router, args.port, args.no_open)
+            with maintain_guide(router.paths.router):
+                serve_ui(router, args.port, args.no_open)
         elif args.command == "doctor":
             from .doctor import doctor
 

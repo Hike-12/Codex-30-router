@@ -14,6 +14,8 @@ from mcp.types import ToolAnnotations
 
 from . import RouterError
 from .dashboard import dashboard_html
+from .instructions import GUIDE, render
+from .links import link_status
 from .router import Router
 
 ROUTER_TOOLS = (
@@ -34,7 +36,16 @@ TOOLS = (*ROUTER_TOOLS, "get_dashboard_html")
 def build_server(router: Router) -> FastMCP:
     # FastMCP v1 otherwise opens the current project's .env at startup.
     Settings.model_config["env_file"] = None
-    server = FastMCP("t3-router", log_level="WARNING")
+    instructions = None
+    if (router.paths.router / GUIDE).is_file():
+        try:
+            links = link_status(router.paths.router)
+            if links.current and "linked" in links.files.values():
+                # Never inject arbitrary text from global files or an edited guide into MCP.
+                instructions = render(router.get_rules()).decode()
+        except RouterError:
+            pass  # Keep diagnostics and the remaining tools available.
+    server = FastMCP("t3-router", instructions=instructions, log_level="WARNING")
 
     def get_dashboard_html() -> str:
         """Return a read-only HTML snapshot. Render it inline with html_preview and html_render."""
@@ -86,6 +97,8 @@ def launch_parameters(router: Router) -> StdioServerParameters:
 
 
 async def verify_server(params: StdioServerParameters) -> None:
+    # Verification must never regenerate a stale guide, including during a dry run.
+    params = params.model_copy(update={"env": {**(params.env or {}), "T3_ROUTER_VERIFY_ONLY": "1"}})
     try:
         async with (
             asyncio.timeout(30),

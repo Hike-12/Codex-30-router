@@ -1,12 +1,15 @@
 """Validate routing policy and apply partial updates without losing other preferences."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
+from threading import Event, Thread
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, ValidationError, model_validator
 
+from . import RouterError
 from .discovery import SLUG, family_name
 from .instructions import GUIDE, render
 from .storage import (
@@ -247,3 +250,38 @@ def update_rules(directory: Path, patch: dict[str, object]) -> Rules:
         updated, edits = plan_rules(directory, patch)
         apply_edits(edits)
         return updated
+
+
+@contextmanager
+def maintain_guide(directory: Path, *, interval: float = 3) -> Iterator[None]:
+    """Also pick up manual JSON edits while a panel or stdio server is running."""
+    stop = Event()
+    last: tuple[int, int, int] | None = None
+
+    def refresh() -> None:
+        nonlocal last
+        try:
+            info = (directory / "rules.json").lstat()
+            stamp = (info.st_mtime_ns, info.st_size, info.st_ino)
+            if stamp == last:
+                return
+            guide = read_regular(directory / GUIDE)
+            if guide is not None and guide != render(read_rules(directory)):
+                update_rules(directory, {})
+            last = stamp
+        except (RouterError, OSError):
+            # An editor may be mid-write. Keep the last valid guide and let doctor report it.
+            return
+
+    def watch() -> None:
+        while not stop.wait(interval):
+            refresh()
+
+    refresh()
+    worker = Thread(target=watch, daemon=True, name="t3-router-guide")
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join()
