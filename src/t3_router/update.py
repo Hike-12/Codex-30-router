@@ -89,9 +89,21 @@ def _upgrade(manager: str) -> None:
         raise RouterError(f"Cannot find {manager} on PATH. Restore it and retry t3-router update.")
     args = ["tool", "upgrade", "t3-router"] if manager == "uv" else ["upgrade", "t3-router"]
     result = _run([binary, *args])
+    # Windows may lock the public launcher while uv copies it, after the
+    # package itself was updated. Retry without deleting the active tool.
     if result.returncode and manager == "uv":
-        print("uv upgrade failed. Retrying from the official Git repository.")
-        result = _run([binary, "tool", "install", "--force", "--reinstall", SOURCE])
+        reinstall = ["tool", "install", "--force", "--reinstall", SOURCE]
+        if sys.platform == "win32":
+            print("Retrying uv upgrade without removing the running Windows launcher.")
+            result = _run([binary, *args])
+            if result.returncode:
+                raise RouterError(
+                    "Windows locks running tools. Close T3 Code and router panels. "
+                    "After this command exits, run uv " + " ".join(reinstall)
+                )
+        else:
+            print("uv upgrade failed. Retrying from the project Git repository.")
+            result = _run([binary, *reinstall])
     if result.returncode:
         raise RouterError(
             f"{manager} update failed. Close T3 Code and router panels, check Git and "

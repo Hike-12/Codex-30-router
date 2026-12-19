@@ -61,7 +61,7 @@ On either OS, confirm the path shown by `t3-router install`. It verifies the sev
 
 Close T3 Code and running router panels first, especially on Windows where running executables can be locked. In a separate terminal, run `t3-router update`, then open a **new T3 Code thread**. The command reports the version and available Git revision before and after.
 
-- With uv, it runs `uv tool upgrade t3-router` and retries a failed upgrade with a forced reinstall from the Git URL below.
+- With uv, it runs `uv tool upgrade t3-router`. On macOS a failed upgrade triggers a forced reinstall from Git. Windows locks the running launcher, so the router retries the upgrade once. If that fails, run the printed reinstall command after the router exits.
 - If you installed with `pipx install git+https://github.com/Hike-12/Codex-30-router.git`, it runs `pipx upgrade t3-router`.
 - Editable installs stay under your control. Check `git status` and run `git pull --ff-only` from a clean checkout when ready.
 

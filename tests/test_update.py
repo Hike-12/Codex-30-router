@@ -49,7 +49,8 @@ def test_upgrade_with_active_manager(tmp_path, manager, capsys, receipt, command
 
 
 @pytest.mark.parametrize("code", [0, 1])
-def test_uv_fixed_fallback(tmp_path, manager, capsys, code):
+def test_uv_fixed_fallback(tmp_path, manager, capsys, code, monkeypatch):
+    monkeypatch.setattr(update.sys, "platform", "darwin")
     (tmp_path / "uv-receipt.toml").touch()
     _, run = manager
     run.side_effect = [
@@ -70,6 +71,24 @@ def test_uv_fixed_fallback(tmp_path, manager, capsys, code):
     assert "secret-fixture" not in output.out + output.err
     if code:
         assert "Close T3 Code" in output.err
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_windows_retries_without_removing_running_tool(
+    tmp_path, manager, capsys, code, monkeypatch
+):
+    monkeypatch.setattr(update.sys, "platform", "win32")
+    (tmp_path / "uv-receipt.toml").touch()
+    _, run = manager
+    run.side_effect = [
+        subprocess.CompletedProcess([], 2, b"", b"failed to copy launcher (os error 32)"),
+        subprocess.CompletedProcess([], code, b"", b""),
+    ]
+    assert main(["update"]) == code
+    assert run.call_count == 2
+    assert all(call.args[0][1:] == ["tool", "upgrade", "t3-router"] for call in run.call_args_list)
+    if code:
+        assert f"uv tool install --force --reinstall {update.SOURCE}" in capsys.readouterr().err
 
 
 def test_editable_never_pulls(tmp_path, manager, monkeypatch, capsys):
