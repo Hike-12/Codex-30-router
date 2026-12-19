@@ -167,10 +167,34 @@ def test_ui_catalog_exposes_only_model_ids_and_reasoning(panel, paths):
     code, body, _ = request(panel, "/api/catalog", **headers)
     assert code == 200
     assert json.loads(body) == [
-        {"instance_id": "a", "family": "claude", "models": {"sonnet": ["medium"]}},
-        {"instance_id": "b", "family": "claude", "models": {}},
+        {
+            "instance_id": "a",
+            "display_name": None,
+            "family": "claude",
+            "models": {"sonnet": ["medium"]},
+        },
+        {"instance_id": "b", "display_name": None, "family": "claude", "models": {}},
     ]
     assert request(panel, "/api/catalog")[0] == 403
+
+
+def test_ui_exposes_display_name_without_private_fields(panel, paths):
+    cache(
+        paths,
+        "a",
+        window("session", 65),
+        displayName="Work  Claude\nPrimary",
+        auth={"token": "private-fixture"},
+    )
+    headers = {"X-Router-Token": panel.token}
+    code, status_body, _ = request(panel, "/api/status", **headers)
+    assert code == 200
+    status = json.loads(status_body)
+    assert status["top_picks"]["high"]["display_name"] == "Work Claude Primary"
+    assert status["instances"][0]["display_name"] == "Work Claude Primary"
+    code, catalog_body, _ = request(panel, "/api/catalog", **headers)
+    assert code == 200
+    assert json.loads(catalog_body)[0]["display_name"] == "Work Claude Primary"
 
 
 def test_links_require_session_and_reversible_change(panel, paths):

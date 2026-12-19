@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "t3-router"
-version = "0.4.0"
+version = "0.5.0"
 description = "Quota-aware provider selection for T3 Code's native delegate_task"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -82,8 +82,16 @@ class _Config(msgspec.Struct):
     enabled: bool | None = None
 
 
+def _clean_display_name(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = " ".join(value.split())
+    return cleaned[:80] if cleaned else None
+
+
 class _Entry(msgspec.Struct, rename="camel"):
     driver: str
+    display_name: str | None = None
     enabled: bool | None = None
     config: _Config | None = None
     usage_access: str | None = None
@@ -145,6 +153,7 @@ class _SignIn(msgspec.Struct):
 class _Snapshot(msgspec.Struct, rename="camel"):
     instance_id: str | None = None
     driver: str | None = None
+    display_name: str | None = None
     enabled: bool | None = None
     installed: bool | None = None
     status: str | None = None
@@ -176,6 +185,7 @@ class Instance:
     problem: str | None = None
     zero_spend_cap: bool = False
     quota_issue: str | None = None
+    display_name: str | None = None
 
     @property
     def family(self) -> str:
@@ -250,7 +260,8 @@ def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
     if entry.enabled is None and cached.enabled is False:
         return None
     models = tuple(m for raw in cached.models if (m := _decode(raw, Model)) and m.slug.strip())
-    instance = Instance(key, entry.driver, models, problem=cached.problem())
+    label = _clean_display_name(entry.display_name) or _clean_display_name(cached.display_name)
+    instance = Instance(key, entry.driver, models, problem=cached.problem(), display_name=label)
     if entry.usage_access == "denied":
         return replace(instance, quota_issue="usage access denied in T3")
     limits = _decode(cached.usage_limits, _Limits)
@@ -286,7 +297,15 @@ def discover(paths: Paths) -> list[Instance]:
         if entry is None or not SLUG.fullmatch(entry.driver) or not entry.is_enabled():
             continue
         cached = _read_cache(paths.t3, key, entry)
-        result.append(cached or Instance(key, entry.driver, quota_issue="missing or invalid cache"))
+        result.append(
+            cached
+            or Instance(
+                key,
+                entry.driver,
+                quota_issue="missing or invalid cache",
+                display_name=_clean_display_name(entry.display_name),
+            )
+        )
 
     # T3 can omit the two built-in enabled instances from its sparse settings.
     for driver in ("codex", "claudeAgent"):

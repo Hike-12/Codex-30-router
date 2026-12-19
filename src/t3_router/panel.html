@@ -3,806 +3,2104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>t3-router · Local control panel</title>
+<title>t3-router — Local control panel</title>
 <link rel="icon" href="data:,">
 <style nonce="__NONCE__">
-:root{
- color-scheme:light dark;
- --bg:#f4f5f7;--card:#fff;--ink:#18212c;--muted:#596575;--line:#dce1e7;--tint:#f7f8fa;
- --accent:#bb471a;--soft:#fff2e9;--blue:#3268b2;--green:#147652;--mint:#e8f6ef;--red:#ae3333;--rose:#ffecec;
- --track:#e6eaf0;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
- font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+@view-transition {
+  navigation: auto;
 }
-@media(prefers-color-scheme:dark){
- :root{--bg:#11151a;--card:#1a2027;--ink:#eef1f6;--muted:#a7b3c0;--line:#343d48;--tint:#202831;
- --accent:#ff9762;--soft:#392920;--blue:#80aeed;--green:#63ceaa;--mint:#15352d;--red:#ff9696;--rose:#3c252a;--track:#35404c}
+
+/* Tweakcn Minimal Editorial tokens — warm paper light, obsidian dark */
+:root {
+  color-scheme: light;
+  --font-sans: "Geist", "Plus Jakarta Sans", "Instrument Sans", "Manrope", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", "IBM Plex Mono", "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --bg: #FAF9F6;
+  --card: #FFFFFF;
+  --popover: #FFFFFF;
+  --tint: #F2F0EA;
+  --tint-hover: #EAE7DF;
+  --ink: #141413;
+  --ink-secondary: #4B4842;
+  --muted: #6E6A61;
+  --line: #E6E3DC;
+  --line-strong: #D4D0C7;
+
+  --accent: #C2542D;
+  --accent-soft: #F9EDE8;
+  --accent-ink: #A3411F;
+  --primary-bg: #181816;
+  --primary-ink: #FAF9F6;
+  --primary-border: #181816;
+  --primary-hi: rgba(255, 255, 255, 0.14);
+  --primary-sh: rgba(0, 0, 0, 0.22);
+
+  --green: #1B7A54;
+  --green-soft: #E9F5EF;
+  --blue: #2D5FA8;
+  --blue-soft: #ECF2FA;
+  --red: #B43434;
+  --red-soft: #FBEEEE;
+  --track: #E9E6DE;
+  --bar-short: #2D5FA8;
+  --bar-week: #1B7A54;
+  --bar-warn: #C2542D;
+
+  --shadow-xs: 0 1px 2px rgba(20, 20, 19, 0.04);
+  --shadow-sm: 0 2px 6px rgba(20, 20, 19, 0.05), 0 1px 2px rgba(20, 20, 19, 0.03);
+  --shadow-md: 0 10px 28px rgba(20, 20, 19, 0.09), 0 2px 6px rgba(20, 20, 19, 0.05);
+  --shadow-drawer: -12px 0 36px rgba(20, 20, 19, 0.12);
+  --backdrop: rgba(20, 20, 19, 0.36);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  font: 14px/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
-html{scroll-padding:24px 0 118px}
-h1,h2,h3,p,pre{margin:0}
-h1{font-size:clamp(26px,3vw,32px);letter-spacing:-.04em;line-height:1.25;font-weight:650}
-h2{font-size:18px;letter-spacing:-.02em}
-h3{font-size:16px}
-small,.sub{color:var(--muted);font-size:13px}
-.mono,code,pre,time,output,strong{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.mono,code,pre,h3,.message{overflow-wrap:anywhere}
-pre{white-space:pre-wrap;line-height:1.65;background:var(--tint);border:1px solid var(--line);border-radius:5px;padding:18px;font-size:14px}
-[hidden]{display:none!important}
-svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-button,input,select{font:inherit;color:inherit;background:var(--card);accent-color:var(--accent);min-height:44px;min-width:0}
-button,select,summary,input[type=range],input[type=checkbox]{cursor:pointer}
-button,input:not([type=range],[type=checkbox]),select{padding:9px 13px;border:1px solid var(--line);border-radius:5px}
-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:550;white-space:nowrap}
-button:hover,summary:hover{background:var(--tint)}
-button:active{transform:translateY(1px)}
-button:disabled{opacity:.55;cursor:default}
-button.primary,button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
-button.primary:hover{filter:brightness(1.16)}
-:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-label{display:grid;gap:5px;font-weight:550;font-size:14px;min-width:0}
-input,select{width:100%;font-weight:400}
-input[type=checkbox]{width:17px;height:17px;min-height:0}
-input[type=range]{margin:0;min-height:44px}
-.wrap{width:min(1224px,92%);margin:auto}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.between{justify-content:space-between}
-.stack{display:grid;gap:18px;min-width:0}
-header{background:var(--card);border-bottom:1px solid var(--line)}
-header .wrap{min-height:72px;gap:32px}
-.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;letter-spacing:-.045em}
-.brand svg{width:34px;height:34px;color:white;background:#c54a17;padding:5px;border-radius:6px;stroke-width:2}
-nav{display:flex;gap:22px}
-nav button{font-size:14px;position:relative;background:none;border:0;color:var(--muted);border-radius:0;padding:0 3px;min-height:72px}
-nav button[aria-current]{color:var(--ink)}
-nav button[aria-current]::after{content:"";position:absolute;bottom:-1px;width:100%;height:3px;background:var(--accent)}
-.pip::before{content:"";display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
-#connection{margin-left:auto;color:var(--green);font:13px var(--mono)}
-main{padding:34px 0 64px}
-.title{margin-bottom:24px}
-.title p{margin-top:6px;color:var(--muted);font-size:14px}
-.panel,article,.picks{border:1px solid var(--line);border-radius:6px;background:var(--card);min-width:0}
-.panel{padding:24px}
-.kicker{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.075em;color:var(--muted)}
-.picks,.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.picks{margin-bottom:26px;padding:18px 0}
-.pick{padding:0 22px;min-width:0;display:grid;gap:5px}
-.pick+.pick{border-left:1px solid var(--line)}
-.pick .kicker{display:flex;align-items:center;gap:8px}
-.steps{display:inline-flex;align-items:end;gap:2px;height:13px}
-.steps i{width:4px;background:var(--track);height:5px}
-.steps i+i{height:9px}
-.steps i:last-child{height:13px}
-.steps .lit{background:var(--accent)}
-.pick .mono{color:var(--muted);font-size:13px}
-.pick b{font-size:17px;overflow-wrap:anywhere;font-weight:600}
-.grid{gap:18px;margin-top:14px}
-article{padding:20px;display:flex;flex-direction:column;gap:19px}
-.identity{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
-.identity div{min-width:0}
-.identity h3{line-height:1.35}
-.identity .mono{font-size:12px;color:var(--muted);display:block;margin-top:3px}
-.symbol{display:grid;place-items:center;width:40px;height:40px;border-radius:6px;color:var(--blue);background:var(--tint);flex:none}
-.symbol svg{width:25px;height:25px;stroke-width:1.9}
-.claude{color:var(--accent);background:var(--soft)}
-.codex{background:var(--mint);color:var(--green)}
-.opencode{color:var(--ink)}
-.badge{font-size:12px;font-weight:600;border-radius:4px;color:var(--green);padding:4px 8px;background:var(--mint)}
-.badge.warn{color:var(--accent);background:var(--soft)}
-.badge.off{color:var(--red);background:var(--rose)}
-.metric{display:grid;gap:7px}
-.metric .row{gap:6px;font-size:14px}
-.metric strong{font-size:19px;letter-spacing:-.04em}
-.metric time{font-size:12px;color:var(--muted)}
-progress{display:block;appearance:none;border:none;width:100%;height:8px;border-radius:2px;background:var(--track);overflow:hidden;color:var(--bar)}
-progress::-webkit-progress-bar{background:var(--track)}
-progress::-webkit-progress-value{background:var(--bar)}
-progress::-moz-progress-bar{background:var(--bar)}
-.short{--bar:var(--blue)}
-.week{--bar:var(--green)}
-.unknown{height:8px;background:repeating-linear-gradient(120deg,var(--track) 0 4px,transparent 4px 7px)}
-.foot{padding-top:13px;margin-top:auto;border-top:1px solid var(--line);color:var(--muted);font-size:13px;gap:7px}
-.foot b{color:var(--ink);font:600 14px var(--mono)}
-.clear{width:100%;color:var(--accent)}
-select#filter{width:auto;font-size:14px}
-.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.tester{grid-template-columns:minmax(250px,1fr) minmax(0,2fr);align-items:start}
-.choice{display:flex;gap:6px;flex-wrap:wrap}
-.choice button{flex:1}
-.check{display:flex;align-items:center;gap:8px;min-height:44px;overflow-wrap:anywhere;cursor:pointer}
-.slider{display:flex;align-items:center;justify-content:space-between;gap:12px}
-output{color:var(--accent)}
-.profile,.custom{display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.profile b{overflow-wrap:anywhere}
-.custom{grid-template-columns:1fr 1fr .8fr 1fr auto;align-items:end}
-.message{color:var(--red);background:var(--rose);padding:12px;border-radius:4px}
-#notice{position:sticky;top:8px;z-index:2;margin-bottom:16px}
-#saved{color:var(--green)}
-#savebar:has(#save:enabled) #saved{color:var(--accent)}
-#savebar{position:sticky;bottom:10px;padding:12px 18px;box-shadow:0 4px 12px #0001}
-#savebar:has(#save:disabled){position:static;box-shadow:none}
-.score{font-size:26px;font-weight:600;color:var(--green)}
-details summary{padding:12px 0;font-weight:600;min-height:44px}
-.note,.explain{font-size:14px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
-.note{background:var(--tint);padding:12px 16px;border-left:3px solid var(--accent)}
-.note b{color:var(--ink)}
-#rules .title{margin-bottom:18px}
-#rules-nav{border-bottom:1px solid var(--line);margin-bottom:20px;gap:22px}
-#rules-nav button{min-height:48px}
-.binding{display:grid;grid-template-columns:126px minmax(0,1fr) minmax(0,1.4fr) minmax(0,.85fr);align-items:end;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
-.binding b{align-self:end;padding:11px 0}
-.binding:first-child{border:0;padding-top:0}
-.binding:last-child{padding-bottom:0}
-#bindings .binding{padding-block:9px}
-#bindings .binding:first-child{padding-top:0}
-#bindings .binding:last-child{padding-bottom:0}
-@media(min-width:721px){
- #bindings .binding:not(:first-child) label>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0E0E0D;
+    --card: #161614;
+    --popover: #1C1C1A;
+    --tint: #1F1F1C;
+    --tint-hover: #282824;
+    --ink: #F5F3EE;
+    --ink-secondary: #C7C3B8;
+    --muted: #9A968C;
+    --line: #2A2925;
+    --line-strong: #3A3933;
+
+    --accent: #E57A4F;
+    --accent-soft: #2E2019;
+    --accent-ink: #F09973;
+    --primary-bg: #F5F3EE;
+    --primary-ink: #121210;
+    --primary-border: #F5F3EE;
+    --primary-hi: rgba(255, 255, 255, 0.35);
+    --primary-sh: rgba(0, 0, 0, 0.45);
+
+    --green: #52C492;
+    --green-soft: #142B22;
+    --blue: #7FAEF0;
+    --blue-soft: #162438;
+    --red: #ED7C7C;
+    --red-soft: #311B1D;
+    --track: #262622;
+    --bar-short: #7FAEF0;
+    --bar-week: #52C492;
+    --bar-warn: #E57A4F;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-drawer: -16px 0 44px rgba(0, 0, 0, 0.6);
+    --backdrop: rgba(0, 0, 0, 0.62);
+  }
 }
-.binding[data-scope=parent]{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.7fr)}
-.binding select,.binding input,.profile select{font-family:var(--mono);font-size:13px;text-overflow:ellipsis}
-.profile b,.binding b,.fallback b{font-weight:600}
-.choice button[aria-pressed=true]::before{content:"";width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%}
-.subhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.subhead h2{margin-bottom:4px}
-.subhead .kicker{align-self:center}
-.limits{align-items:start}
-.custom{grid-template-columns:1fr 1fr .76fr 1.15fr auto;align-items:start}
-.custom button[data-remove]{margin-top:26px}
-.custom .choices{display:flex;flex-wrap:wrap;gap:4px}
-.custom .choices button{font-size:13px;padding:5px 8px;white-space:normal;overflow-wrap:anywhere}
-.number{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px;align-items:center}
-.number input[type=number]{font-family:var(--mono);font-size:14px}
-#minutes,#folder{font-family:var(--mono)}
-.fallback{display:grid;gap:10px}
-.fallback>div{padding-top:10px;border-top:1px solid var(--line)}
-.fallback .mono,.fallback small{overflow-wrap:anywhere}
-.fallback small{display:block}
-dialog{inset:0 0 0 auto;margin:0;border:0;border-left:1px solid var(--line);width:min(580px,100%);max-width:100%;height:100%;max-height:100%;padding:0;color:var(--ink);background:var(--card);overscroll-behavior:contain}
-dialog::backdrop{background:#10182065}
-body:has(dialog[open]){overflow:hidden}
-.drawer-title{padding:18px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:3}
-.drawer-body{padding:22px 24px 50px}
-.drawer-body section{border-bottom:1px solid var(--line);padding-bottom:18px;gap:12px}
-.drawer-body small,.drawer-body code,.drawer-body .mono{overflow-wrap:anywhere}
-.drawer-body pre{font:12px/1.6 var(--mono);padding:12px}
-.drawer-body details+details{border-top:1px solid var(--line)}
-.drawer-body details p{margin:0 0 12px}
-.drawer-body .explain b{color:var(--ink)}
-#link-list .row{gap:6px;padding:7px 0;font-size:13px}
-#link-result{font-size:14px;overflow-wrap:anywhere}
-#open-help{font-size:14px}
-.empty{grid-column:1/-1}
-select:disabled,input:disabled{background:var(--tint);color:var(--muted);cursor:default;opacity:1}
-@media(prefers-reduced-motion:reduce){button:active{transform:none}}
-@media(max-width:1040px){
- .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- header .wrap{gap:0;min-height:0;padding-top:15px}
- header nav{order:3;width:100%;margin-top:8px}
- #open-help{margin-left:18px}
- nav button{min-height:54px}
- .custom{grid-template-columns:1fr 1fr}
- .custom button[data-remove]{margin:0}
- .binding{grid-template-columns:85px 1fr 1.2fr 1fr}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E0E0D;
+  --card: #161614;
+  --popover: #1C1C1A;
+  --tint: #1F1F1C;
+  --tint-hover: #282824;
+  --ink: #F5F3EE;
+  --ink-secondary: #C7C3B8;
+  --muted: #9A968C;
+  --line: #2A2925;
+  --line-strong: #3A3933;
+
+  --accent: #E57A4F;
+  --accent-soft: #2E2019;
+  --accent-ink: #F09973;
+  --primary-bg: #F5F3EE;
+  --primary-ink: #121210;
+  --primary-border: #F5F3EE;
+  --primary-hi: rgba(255, 255, 255, 0.35);
+  --primary-sh: rgba(0, 0, 0, 0.45);
+
+  --green: #52C492;
+  --green-soft: #142B22;
+  --blue: #7FAEF0;
+  --blue-soft: #162438;
+  --red: #ED7C7C;
+  --red-soft: #311B1D;
+  --track: #262622;
+  --bar-short: #7FAEF0;
+  --bar-week: #52C492;
+  --bar-warn: #E57A4F;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-drawer: -16px 0 44px rgba(0, 0, 0, 0.6);
+  --backdrop: rgba(0, 0, 0, 0.62);
 }
-@media(max-width:720px){
- .grid,.picks,.columns,.profile,.custom{grid-template-columns:minmax(0,1fr)}
- .picks{padding:0 15px}
- .pick{padding:12px 0;display:grid;grid-template-columns:99px 1fr;align-items:center}
- .pick+.pick{border-left:0;border-top:1px solid var(--line)}
- .pick .mono{grid-column:2}
- .pick b{font-size:15px}
- .pick .kicker{font-size:11px;letter-spacing:0}
- nav{gap:0;justify-content:space-between}
- nav svg{display:none}
- nav button{font-size:13px;padding:0 1px}
- main{padding-top:22px}
- .panel,article{padding:16px}
- .title{margin-bottom:16px}
- #updated{font-size:12px}
- .profile{gap:8px}
- #connection{display:none}
- #open-help{margin-left:auto;font-size:13px;padding:7px 9px}
- #rules-nav{gap:6px}
- .binding,.binding[data-scope=parent]{grid-template-columns:minmax(0,1fr);gap:9px}
- .binding b{padding:0}
- .binding label{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;font-size:13px}
- .drawer-title,.drawer-body{padding:16px}
- #savebar{padding:10px;gap:8px}
- #savebar .row{gap:6px}
- #savebar button{font-size:14px}
- .title .row{gap:6px}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding: 84px 0 112px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+h1, h2, h3, p, pre { margin: 0; }
+h1 { font-size: clamp(26px, 2.8vw, 32px); letter-spacing: -0.03em; line-height: 1.15; font-weight: 600; }
+h2 { font-size: 16px; letter-spacing: -0.015em; line-height: 1.3; font-weight: 600; }
+h3 { font-size: 14px; letter-spacing: -0.01em; line-height: 1.35; font-weight: 600; }
+small, .sub { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.mono, code, pre, time, output { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.mono, code, pre, .message { overflow-wrap: anywhere; }
+pre {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+[hidden] { display: none !important; }
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* Controls & Tactile Buttons */
+button, input {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--accent);
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 13px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 110ms var(--ease-out), box-shadow 120ms ease;
+}
+button:active:not(:disabled) { transform: scale(0.97); }
+button:disabled { opacity: 0.48; cursor: default; }
+
+button.primary {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  border-color: var(--primary-border);
+  box-shadow: inset 0 1px 0 var(--primary-hi), 0 1px 3px var(--primary-sh);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+}
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+button[aria-pressed="true"] {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  border-color: var(--primary-border);
+  box-shadow: inset 0 1px 0 var(--primary-hi), 0 1px 2px var(--primary-sh);
+}
+button.icon-btn {
+  min-width: 38px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled) { background: var(--tint); border-color: var(--line-strong); }
+  button.primary:hover:not(:disabled), button[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    opacity: 0.92;
+  }
+  button.ghost:hover:not(:disabled) { background: var(--tint); border-color: transparent; color: var(--ink); }
+  summary:hover { color: var(--ink); }
+}
+
+input:not([type="range"]):not([type="checkbox"]) {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+input:not([type="range"]):not([type="checkbox"]):focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+input:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  cursor: default;
+}
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+  flex: none;
+}
+input[type="range"] {
+  width: 100%;
+  margin: 0;
+  min-height: 32px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Custom Accessible Dropdown */
+.dd {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.dd.inline {
+  width: 210px;
+}
+.dd-trigger {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-weight: 400;
+  font-size: 13.5px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+.dd-trigger[aria-expanded="true"] {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.dd-trigger:disabled {
+  background: var(--tint);
+  color: var(--muted);
+  box-shadow: none;
+  opacity: 0.72;
+}
+.dd-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-value.mono-val {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.dd-value.placeholder {
+  color: var(--muted);
+}
+.dd-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transition: transform 160ms var(--ease-out);
+  flex: none;
+}
+.dd-trigger[aria-expanded="true"] .dd-chevron {
+  transform: rotate(180deg);
+}
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 60;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--popover);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transform-origin: top center;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  pointer-events: none;
+  transition: opacity 110ms var(--ease-out), transform 110ms var(--ease-out);
+}
+.dd.open .dd-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.dd-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  transition: background-color 90ms ease;
+}
+.dd-option-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.dd-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 450;
+}
+.dd-option-label.mono-val {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.dd-option-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-check {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  opacity: 0;
+  flex: none;
+}
+.dd-option[aria-selected="true"] .dd-check {
+  opacity: 1;
+}
+.dd-option[aria-selected="true"] {
+  background: var(--tint);
+}
+.dd-option.active {
+  background: var(--tint-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dd-option:hover { background: var(--tint-hover); }
+}
+
+/* Labels & Layout */
+label.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+label.field > span { line-height: 1.3; }
+.wrap { width: min(1240px, 92%); margin: 0 auto; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.stack { display: grid; gap: 16px; min-width: 0; }
+.stack-lg { display: grid; gap: 22px; min-width: 0; }
+
+/* Header */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+header .wrap { min-height: 60px; gap: 24px; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  box-shadow: inset 0 1px 0 var(--primary-hi), 0 1px 2px var(--primary-sh);
+}
+.brand-mark svg { width: 16px; height: 16px; stroke-width: 2; }
+nav { display: flex; gap: 4px; }
+nav button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  position: relative;
+}
+nav button[aria-current] {
+  color: var(--ink);
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: var(--shadow-xs);
+}
+@media (hover: hover) and (pointer: fine) {
+  nav button:hover:not([aria-current]) { color: var(--ink); background: var(--tint); border-color: transparent; }
+}
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--green);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+}
+.status-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-pill.offline {
+  color: var(--red);
+  background: var(--red-soft);
+}
+
+/* Main */
+main { padding: 32px 0 72px; }
+.page-head { margin-bottom: 24px; align-items: flex-end; }
+.page-head p { margin-top: 6px; color: var(--muted); font-size: 13.5px; }
+.meta-time { font-size: 12px; color: var(--muted); }
+
+/* Surfaces */
+.panel, article, .picks {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xs);
+  min-width: 0;
+}
+.panel { padding: 22px; }
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+/* Top Picks strip */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 28px;
+  overflow: hidden;
+}
+.pick {
+  padding: 18px 22px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.pick + .pick { border-left: 1px solid var(--line); }
+.pick .kicker { display: flex; align-items: center; gap: 8px; }
+.steps { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.steps i { width: 3px; height: 4px; border-radius: 1px; background: var(--track); }
+.steps i + i { height: 7px; }
+.steps i:last-child { height: 11px; }
+.steps .lit { background: var(--accent); }
+.pick-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-id {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-model {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Provider Cards */
+.section-bar { margin-bottom: 14px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+article {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  article:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-sm);
+  }
+}
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.identity { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+.identity-copy { min-width: 0; flex: 1; }
+.identity-copy h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.identity-id {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  color: var(--blue);
+  background: var(--blue-soft);
+  flex: none;
+}
+.symbol svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.symbol.claude { color: var(--accent); background: var(--accent-soft); }
+.symbol.codex { color: var(--green); background: var(--green-soft); }
+.symbol.opencode { color: var(--ink); background: var(--tint); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 550;
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  color: var(--green);
+  background: var(--green-soft);
+  flex: none;
+}
+.badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge.warn { color: var(--accent-ink); background: var(--accent-soft); }
+.badge.off { color: var(--red); background: var(--red-soft); }
+
+.issue-note {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--red);
+  background: var(--red-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.metric { display: grid; gap: 6px; }
+.metric-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--ink-secondary); }
+.metric-head strong { font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
+.bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bar-short);
+  transition: width 240ms var(--ease-out);
+}
+.bar-fill.week { background: var(--bar-week); }
+.bar-fill.low { background: var(--bar-warn); }
+.bar-unknown {
+  height: 6px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(120deg, var(--track) 0 4px, transparent 4px 8px);
+}
+.metric time, .metric small { font-size: 11.5px; color: var(--muted); }
+
+.card-foot {
+  padding-top: 12px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.card-foot b { color: var(--ink); font-family: var(--font-mono); font-weight: 600; }
+button.clear { width: 100%; color: var(--accent-ink); border-color: var(--line); }
+
+/* Rules Editor */
+#rules-nav {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  margin-bottom: 20px;
+}
+#rules-nav button {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.subhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.subhead p { margin-top: 4px; }
+.explain { font-size: 13px; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+.explain b { color: var(--ink); font-weight: 600; }
+.note {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+.note b { color: var(--ink); font-weight: 600; }
+
+.binding {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.9fr);
+  align-items: end;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.binding:first-child { border-top: 0; padding-top: 0; }
+.binding:last-child { padding-bottom: 0; }
+.binding > b { font-size: 13.5px; font-weight: 600; padding-bottom: 10px; color: var(--ink); }
+.binding[data-scope="parent"] {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
+}
+@media (min-width: 761px) {
+  #bindings .binding:not(:first-child) label.field > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+
+details.panel { padding: 0; overflow: visible; }
+details.panel summary {
+  padding: 16px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  transition: color 120ms ease;
+}
+details.panel summary::-webkit-details-marker { display: none; }
+details.panel summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--muted);
+}
+details.panel[open] summary::after { content: "−"; }
+details.panel[open] summary { border-bottom: 1px solid var(--line); }
+details.panel .detail-body { padding: 18px 22px; }
+
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.choice { display: flex; gap: 6px; flex-wrap: wrap; }
+.choice button { flex: 1; min-height: 36px; font-size: 13px; }
+.check-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .check-card:hover { background: var(--tint); border-color: var(--line-strong); }
+}
+.check-card-copy { min-width: 0; display: grid; gap: 1px; }
+.check-card-name { font-size: 13px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check-card-id { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.profile {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.profile:first-child { border-top: 0; padding-top: 0; }
+.profile b { font-size: 13.5px; font-weight: 600; }
+
+.slider-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.slider-head output { font-weight: 600; color: var(--accent-ink); font-size: 13px; }
+.number-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: center; }
+
+.custom {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.85fr 1.2fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.custom:first-child { border-top: 0; padding-top: 0; }
+.custom button[data-remove] { margin-top: 23px; }
+.custom .choices { display: flex; flex-wrap: wrap; gap: 5px; }
+.custom .choices button { min-height: 28px; font-size: 12px; padding: 3px 8px; }
+
+#savebar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 30;
+  padding: 12px 18px;
+  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+#savebar:has(#save:disabled) {
+  position: static;
+  box-shadow: var(--shadow-xs);
+  border-color: var(--line);
+}
+#saved { font-size: 13px; font-weight: 500; color: var(--green); }
+#savebar:has(#save:enabled) #saved { color: var(--accent-ink); }
+
+/* Route Tester */
+.tester { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); align-items: start; }
+.winner-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.winner-name { font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; margin-top: 4px; }
+.winner-id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 3px; }
+.score-badge {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-soft);
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+}
+.breakdown-list { display: grid; gap: 10px; }
+.breakdown-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.breakdown-row:last-child { border-bottom: 0; }
+.breakdown-row strong { font-family: var(--font-mono); font-weight: 600; }
+.breakdown-row strong.neg { color: var(--red); }
+.breakdown-row strong.pos { color: var(--green); }
+.fallback { display: grid; gap: 0; }
+.fallback-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.fallback-row:first-child { border-top: 0; padding-top: 2px; }
+.fallback-copy { min-width: 0; display: grid; gap: 2px; }
+.fallback-name { font-size: 13.5px; font-weight: 550; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fallback-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.message {
+  color: var(--red);
+  background: var(--red-soft);
+  border: 1px solid color-mix(in srgb, var(--red) 25%, transparent);
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+}
+#notice { position: sticky; top: 70px; z-index: 35; margin-bottom: 18px; }
+
+/* Slide-over Setup & Help Drawer */
+dialog {
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  width: min(560px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 0;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow-drawer);
+  overscroll-behavior: contain;
+  transform: translateX(16px);
+  opacity: 0;
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+dialog[open] {
+  transform: translateX(0);
+  opacity: 1;
+}
+dialog::backdrop { background: var(--backdrop); }
+body:has(dialog[open]) { overflow: hidden; }
+.drawer-title {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 3;
+}
+.drawer-body { padding: 20px 22px 48px; }
+.drawer-body section { border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+.drawer-body section:last-child { border-bottom: 0; }
+.drawer-body details summary {
+  padding: 10px 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  color: var(--ink);
+}
+.drawer-body details + details { border-top: 1px solid var(--line); }
+.drawer-body details p { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+#link-list .row { gap: 8px; padding: 6px 0; font-size: 12.5px; }
+#link-result { font-size: 12.5px; color: var(--muted); }
+.empty { grid-column: 1 / -1; color: var(--muted); padding: 28px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  button:active:not(:disabled) { transform: none; }
+}
+
+@media (max-width: 1040px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  header .wrap { flex-wrap: wrap; padding: 10px 0; gap: 10px; }
+  nav { order: 3; width: 100%; }
+  .custom { grid-template-columns: 1fr 1fr; }
+  .custom button[data-remove] { margin-top: 0; }
+  .binding { grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+  .tester { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .grid, .picks, .columns, .profile, .custom { grid-template-columns: minmax(0, 1fr); }
+  .pick + .pick { border-left: 0; border-top: 1px solid var(--line); }
+  .status-pill { display: none; }
+  nav { justify-content: space-between; }
+  nav button { flex: 1; padding: 6px 8px; font-size: 12.5px; }
+  nav svg { display: none; }
+  main { padding-top: 20px; }
+  .panel, article { padding: 16px; }
+  .binding, .binding[data-scope="parent"] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .binding > b { padding-bottom: 0; }
+  .dd.inline { width: 100%; }
+  .drawer-title, .drawer-body { padding: 16px; }
+  #savebar { padding: 10px 14px; }
 }
 </style>
 </head>
 <body>
-<header><div class="wrap row">
-<div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4c5 0 4 12 9 12h3m-4-4 4 4-4 4M4 18h3c2 0 3-2 4-4m2-5c1-2 2-3 4-3h3m-4-4 4 4-4 4"/></svg>t3-router</div>
-<nav aria-label="Control panel">
-<button data-tab="pool" aria-current="page">Provider pool</button>
-<button data-tab="rules">Rules editor</button>
-<button data-tab="tester">Route tester</button>
-</nav><span id="connection" class="pip">Connecting</span>
-<button id="open-help" aria-haspopup="dialog" aria-controls="setup">Setup &amp; help</button>
-</div></header>
+<header>
+  <div class="wrap row">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4c5 0 4 12 9 12h3m-4-4 4 4-4 4M4 18h3c2 0 3-2 4-4m2-5c1-2 2-3 4-3h3m-4-4 4 4-4 4"/></svg></span>
+      <span>t3-router</span>
+    </div>
+    <nav aria-label="Control panel">
+      <button type="button" data-tab="pool" aria-current="page">Provider pool</button>
+      <button type="button" data-tab="rules">Rules editor</button>
+      <button type="button" data-tab="tester">Route tester</button>
+    </nav>
+    <div class="header-right">
+      <span id="connection" class="status-pill">Connecting</span>
+      <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch color theme" title="Switch color theme"></button>
+      <button type="button" id="open-help" aria-haspopup="dialog" aria-controls="setup">Setup &amp; help</button>
+    </div>
+  </div>
+</header>
+
 <main class="wrap">
-<div id="notice" class="message" role="alert" hidden></div>
-<section id="pool">
-<div class="row between title"><div><h1>Provider pool</h1><p id="summary">Loading instances…</p></div>
-<div class="row"><time id="updated"></time><button id="refresh">Refresh</button></div></div>
-<div class="picks" id="picks"></div>
-<div class="row between"><h2>Instances</h2><select id="filter" aria-label="Filter by provider family"></select></div>
-<div id="cards" class="grid"></div>
-</section>
-<section id="rules" hidden>
-<div class="title"><h1>Rules editor</h1><p>Saving updates routing and the shared agent guide. Running tasks stay on their current provider.</p></div>
-<nav id="rules-nav" aria-label="Rule groups">
-<button data-group="routing" aria-current="page">Routing</button>
-<button data-group="limits">Quota &amp; handoff</button>
-<button data-group="tags-group">Tag rules</button>
-</nav>
-<p id="editor-loading" role="status">Loading routing preferences...</p>
-<form id="editor" class="stack" hidden>
-<div class="stack" id="routing">
-<div class="panel stack">
-<div class="subhead"><div><h2>Preferred orchestrator</h2>
-<p class="explain">The parent can warn you about a mismatch. It cannot switch an open thread.</p></div>
-<span class="kicker">Parent</span></div>
-<div id="parent-bind"></div>
-</div>
-<div class="panel stack">
-<div class="subhead"><div><h2>Executor locks</h2>
-<p class="explain">Pin a model across seats. A task-level lock takes priority over the global lock.</p></div>
-<span class="kicker">Children</span></div>
-<div id="bindings"></div>
-<p class="note"><b>Prompt overrides always win.</b> Next come matching tag rules, executor locks, default models and quota scores. Leave thought level at the provider default until T3 lists supported options.</p>
-</div>
-<details class="panel"><summary>Provider access</summary>
-<div class="stack"><div id="families" class="row"></div>
-<h3>Excluded instances</h3><div id="excluded" class="columns"></div><p class="sub" id="additional"></p></div></details>
-<details class="panel"><summary>Default models by complexity</summary>
-<div class="row between"><p class="explain">Auto selects from the provider catalog.</p><div id="levels" class="choice"></div></div>
-<div id="profiles"></div></details>
-</div>
-<div class="columns limits" id="limits" hidden>
-<div class="stack">
-<div class="panel stack"><h2>Quota reserves</h2>
-<p class="explain">Avoid seats below these levels when a healthier alternative exists.</p>
-<div id="reserves"></div></div>
-<div class="panel stack"><h2>Checkpoint handoff</h2>
-<p class="explain">At or below either threshold, finish the current step and save a checkpoint.</p>
-<div id="thresholds"></div>
-<label>Folder inside the router home<input id="folder" type="text" required maxlength="128" autocomplete="off" spellcheck="false"></label>
-<small>Use a single folder name with letters, digits, hyphens or underscores. Existing notes stay in their original folder.</small>
-</div>
-</div>
-<div class="stack">
-<div class="panel stack"><h2>Score weights</h2>
-<p class="explain">Higher weights give that metric more influence. Dispatch pressure subtracts points.</p>
-<div id="weights"></div></div>
-<div class="panel stack"><h2>Rate limit cooldown</h2>
-<label for="minutes">Default wait in minutes</label><div class="number">
-<input aria-label="Cooldown minutes" type="range" min="1" max="180" step="1" id="cooldown">
-<input id="minutes" type="number" required min="1" max="525600"></div>
-<small>A known provider reset time takes priority.</small></div></div>
-</div>
-<div class="panel stack" id="tags-group" hidden>
-<div class="row between"><h2>Custom rules</h2><button type="button" id="add">Add rule</button></div>
-<p class="explain">The first matching rule wins. Tags match exactly. Keywords match part of a tag. Separate multiple entries with commas, then select families in order of preference.</p>
-<div id="custom"></div>
-</div>
-<div class="panel row between" id="savebar"><span id="saved" role="status"></span><div class="row">
-<button type="button" id="discard">Discard</button><button class="primary" id="save">Save changes</button></div></div>
-</form></section>
-<section id="tester" hidden>
-<div class="title"><h1>Live route tester</h1><p>Preview saved rules without reserving a seat or starting a task.</p></div>
-<div class="columns tester"><div class="panel stack">
-<h2>Task</h2><div class="choice" id="complexity"></div>
-<label>Tags<input id="tags" placeholder="architecture, review" autocomplete="off"></label>
-<label>Family override<select id="lock"></select></label>
-<div id="test-model" class="stack"></div>
-<button class="primary" id="run">Preview route</button><button id="reset-test">Reset overrides</button>
-<small>Use overrides to simulate a specific request. No saved rules or dispatch history will change.</small>
-</div><div id="result" class="panel stack" aria-live="polite"></div></div></section>
+  <div id="notice" class="message" role="alert" hidden></div>
+
+  <section id="pool">
+    <div class="row between page-head">
+      <div>
+        <h1>Provider pool</h1>
+        <p id="summary">Loading instances...</p>
+      </div>
+      <div class="row">
+        <time id="updated" class="meta-time"></time>
+        <button type="button" id="refresh">Refresh</button>
+      </div>
+    </div>
+    <div class="picks" id="picks"></div>
+    <div class="row between section-bar">
+      <h2>Instances</h2>
+      <div id="filter-wrap"></div>
+    </div>
+    <div id="cards" class="grid"></div>
+  </section>
+
+  <section id="rules" hidden>
+    <div class="page-head">
+      <h1>Rules editor</h1>
+      <p>Saving updates routing and the shared agent guide. Running tasks stay on their current provider.</p>
+    </div>
+    <nav id="rules-nav" aria-label="Rule groups">
+      <button type="button" data-group="routing" aria-current="page">Routing</button>
+      <button type="button" data-group="limits">Quota &amp; handoff</button>
+      <button type="button" data-group="tags-group">Tag rules</button>
+    </nav>
+    <p id="editor-loading" class="explain" role="status">Loading routing preferences...</p>
+    <form id="editor" class="stack-lg" hidden>
+      <div class="stack" id="routing">
+        <div class="panel stack">
+          <div class="subhead">
+            <div>
+              <h2>Preferred orchestrator</h2>
+              <p class="explain">The parent can warn you about a mismatch. It cannot switch an open thread.</p>
+            </div>
+            <span class="kicker">Parent</span>
+          </div>
+          <div id="parent-bind"></div>
+        </div>
+        <div class="panel stack">
+          <div class="subhead">
+            <div>
+              <h2>Executor locks</h2>
+              <p class="explain">Pin a model across seats. A task-level lock takes priority over the global lock.</p>
+            </div>
+            <span class="kicker">Children</span>
+          </div>
+          <div id="bindings"></div>
+          <p class="note"><b>Prompt overrides always win.</b> Next come matching tag rules, executor locks, default models and quota scores. Leave thought level at the provider default until T3 lists supported options.</p>
+        </div>
+        <details class="panel">
+          <summary>Provider access</summary>
+          <div class="detail-body stack">
+            <div id="families" class="row"></div>
+            <h3>Excluded instances</h3>
+            <div id="excluded" class="columns"></div>
+            <p class="sub" id="additional"></p>
+          </div>
+        </details>
+        <details class="panel">
+          <summary>Default models by complexity</summary>
+          <div class="detail-body stack">
+            <div class="row between">
+              <p class="explain">Auto selects from the provider catalog.</p>
+              <div id="levels" class="choice"></div>
+            </div>
+            <div id="profiles"></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="columns" id="limits" hidden>
+        <div class="stack">
+          <div class="panel stack">
+            <h2>Quota reserves</h2>
+            <p class="explain">Avoid seats below these levels when a healthier alternative exists.</p>
+            <div id="reserves" class="stack"></div>
+          </div>
+          <div class="panel stack">
+            <h2>Checkpoint handoff</h2>
+            <p class="explain">At or below either threshold, finish the current step and save a checkpoint.</p>
+            <div id="thresholds" class="stack"></div>
+            <label class="field">
+              <span>Folder inside the router home</span>
+              <input id="folder" type="text" required maxlength="128" autocomplete="off" spellcheck="false" class="mono">
+            </label>
+            <small>Use a single folder name with letters, digits, hyphens or underscores. Existing notes stay in their original folder.</small>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel stack">
+            <h2>Score weights</h2>
+            <p class="explain">Higher weights give that metric more influence. Dispatch pressure subtracts points.</p>
+            <div id="weights" class="stack"></div>
+          </div>
+          <div class="panel stack">
+            <h2>Rate limit cooldown</h2>
+            <label class="field" for="minutes"><span>Default wait in minutes</span></label>
+            <div class="number-row">
+              <input aria-label="Cooldown minutes" type="range" min="1" max="180" step="1" id="cooldown">
+              <input id="minutes" type="number" required min="1" max="525600" class="mono">
+            </div>
+            <small>A known provider reset time takes priority.</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel stack" id="tags-group" hidden>
+        <div class="row between">
+          <h2>Custom rules</h2>
+          <button type="button" id="add">Add rule</button>
+        </div>
+        <p class="explain">The first matching rule wins. Tags match exactly. Keywords match part of a tag. Separate multiple entries with commas, then select families in order of preference.</p>
+        <div id="custom" class="stack"></div>
+      </div>
+
+      <div class="panel row between" id="savebar">
+        <span id="saved" role="status"></span>
+        <div class="row">
+          <button type="button" id="discard">Discard</button>
+          <button type="submit" class="primary" id="save">Save changes</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section id="tester" hidden>
+    <div class="page-head">
+      <h1>Live route tester</h1>
+      <p>Preview saved rules without reserving a seat or starting a task.</p>
+    </div>
+    <div class="columns tester">
+      <div class="panel stack">
+        <h2>Task</h2>
+        <div class="choice" id="complexity"></div>
+        <label class="field">
+          <span>Tags</span>
+          <input id="tags" placeholder="architecture, review" autocomplete="off">
+        </label>
+        <div id="lock-wrap"></div>
+        <div id="test-model" class="stack"></div>
+        <button type="button" class="primary" id="run">Preview route</button>
+        <button type="button" id="reset-test">Reset overrides</button>
+        <small>Use overrides to simulate a specific request. No saved rules or dispatch history will change.</small>
+      </div>
+      <div id="result" class="panel stack" aria-live="polite"></div>
+    </div>
+  </section>
 </main>
+
 <dialog id="setup" aria-labelledby="help-title">
-<div class="drawer-title row between"><h2 id="help-title">Setup &amp; help</h2><button id="close-help" autofocus>Close</button></div>
-<div class="drawer-body stack">
-<section class="stack">
-<div class="subhead"><h3>Managed instructions</h3><button id="toggle-links" disabled>Link rules</button></div>
-<p class="explain">The same guide serves every linked agent. We back up existing files and change only the marked block. Start a new thread after relinking.</p>
-<code id="guide-path"></code><div id="link-list"></div>
-<div id="link-result" role="status"></div>
-</section>
-<section class="stack">
-<h3>How routing works</h3>
-<div class="explain">
-<details open><summary>Find your providers</summary>
-<p>Add or enable providers under Settings &gt; Providers in T3 Code. The pool reads their local status snapshots every 15 seconds. Unknown windows earn no quota points. Recent work and rotation break ties.</p>
-<p>Models and reasoning options come from each provider's cache. Refresh the provider in T3 if a choice is missing. You can type a model ID when no catalog exists.</p></details>
-<details><summary>Choose a parent and lock executors</summary>
-<p>The parent classifies work and delegates it. Choose a preferred instance for a warning if the thread uses another. Locks select the family, model and reasoning used by children.</p>
-<p>A direct request such as “Use Codex for this task” overrides saved preferences for that task. Tag rules come next. Exact requests still require a healthy account and supported options. Try this in Route tester.</p></details>
-<details><summary>Set reserves and score weights</summary>
-<p><b>5-hour and weekly reserves</b> keep a seat in reserve if either window is below its floor. The router can still use it when all other choices are unavailable.</p>
-<p><b>5-hour and weekly weights</b> multiply each remaining percentage. Raise the weekly weight to protect a long-running plan.</p>
-<p><b>Reset urgency</b> rewards healthy seats that refill sooner. <b>Recent dispatch penalty</b> subtracts points for recent work, fading over 30 minutes. A fresh pick holds a seat for two minutes.</p>
-<p><b>Cooldown</b> is the default wait after a reported limit. Clearing a cooldown only removes the local hold. It cannot reset a provider's quota.</p></details>
-<details><summary>Hand off a long task</summary>
-<p><b>5-hour and weekly handoff thresholds</b> tell the child when to wrap up. At step boundaries it checks quota, saves progress, changed files, tests and next steps, then returns.</p>
-<p>After the child stops, the parent reads the note, reserves another eligible seat and continues unfinished work. Quota can lag. A hard stop may arrive before a checkpoint is saved.</p></details>
-</div></section>
-<section class="stack"><div class="row between"><h3>MCP configuration</h3><button id="copy">Copy JSON</button></div>
-<p class="explain">Run <code>t3-router install</code> for automatic setup. For manual setup search Settings for MCP. Use Tools or merge the entry under <code>mcpServers</code> in <code>userdata/settings.json</code>. Keep all other keys and open a new thread.</p>
-<pre id="snippet" tabindex="0"></pre></section>
-<section class="stack"><div class="row between"><h3>Diagnostics</h3><button id="check">Run doctor</button></div><pre id="report"></pre></section>
-</div></dialog>
+  <div class="drawer-title row between">
+    <h2 id="help-title">Setup &amp; help</h2>
+    <button type="button" id="close-help" autofocus>Close</button>
+  </div>
+  <div class="drawer-body stack-lg">
+    <section class="stack">
+      <div class="subhead">
+        <h3>Managed instructions</h3>
+        <button type="button" id="toggle-links" disabled>Link rules</button>
+      </div>
+      <p class="explain">The same guide serves every linked agent. We back up existing files and change only the marked block. Start a new thread after relinking.</p>
+      <code id="guide-path"></code>
+      <div id="link-list"></div>
+      <div id="link-result" role="status"></div>
+    </section>
+    <section class="stack">
+      <h3>How routing works</h3>
+      <div class="explain">
+        <details open><summary>Find your providers</summary>
+          <p>Add or enable providers under Settings &gt; Providers in T3 Code. The pool reads their local status snapshots every 15 seconds. Unknown windows earn no quota points. Recent work and rotation break ties.</p>
+          <p>Models and reasoning options come from each provider's cache. Refresh the provider in T3 if a choice is missing. You can type a model ID when no catalog exists.</p>
+        </details>
+        <details><summary>Choose a parent and lock executors</summary>
+          <p>The parent classifies work and delegates it. Choose a preferred instance for a warning if the thread uses another. Locks select the family, model and reasoning used by children.</p>
+          <p>A direct request such as "Use Codex for this task" overrides saved preferences for that task. Tag rules come next. Exact requests still require a healthy account and supported options. Try this in Route tester.</p>
+        </details>
+        <details><summary>Set reserves and score weights</summary>
+          <p><b>5-hour and weekly reserves</b> keep a seat in reserve if either window is below its floor. The router can still use it when all other choices are unavailable.</p>
+          <p><b>5-hour and weekly weights</b> multiply each remaining percentage. Raise the weekly weight to protect a long-running plan.</p>
+          <p><b>Reset urgency</b> rewards healthy seats that refill sooner. <b>Recent dispatch penalty</b> subtracts points for recent work, fading over 30 minutes. A fresh pick holds a seat for two minutes.</p>
+          <p><b>Cooldown</b> is the default wait after a reported limit. Clearing a cooldown only removes the local hold. It cannot reset a provider's quota.</p>
+        </details>
+        <details><summary>Hand off a long task</summary>
+          <p><b>5-hour and weekly handoff thresholds</b> tell the child when to wrap up. At step boundaries it checks quota, saves progress, changed files, tests and next steps, then returns.</p>
+          <p>After the child stops, the parent reads the note, reserves another eligible seat and continues unfinished work. Quota can lag. A hard stop may arrive before a checkpoint is saved.</p>
+        </details>
+      </div>
+    </section>
+    <section class="stack">
+      <div class="row between">
+        <h3>MCP configuration</h3>
+        <button type="button" id="copy">Copy JSON</button>
+      </div>
+      <p class="explain">Run <code>t3-router install</code> for automatic setup. For manual setup search Settings for MCP. Use Tools or merge the entry under <code>mcpServers</code> in <code>userdata/settings.json</code>. Keep all other keys and open a new thread.</p>
+      <pre id="snippet" tabindex="0"></pre>
+    </section>
+    <section class="stack">
+      <div class="row between">
+        <h3>Diagnostics</h3>
+        <button type="button" id="check">Run doctor</button>
+      </div>
+      <pre id="report"></pre>
+    </section>
+  </div>
+</dialog>
+
 <script nonce="__NONCE__">
 "use strict";
-const $=id=>document.getElementById(id);
-const h=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const names=new Map([["claude","Claude"],["codex","Codex"],["opencode","OpenCode"],["antigravity","Antigravity"]]);
-const family=x=>names.get(x)||x;
-const levels=["low","medium","high"];
-const title=s=>s[0].toUpperCase()+s.slice(1);
-const split=s=>s.split(",").map(x=>x.trim()).filter(Boolean);
-const distinct=items=>[...new Set(items)].sort();
-const num=x=>Number(x.toFixed(2));
-const paths={
- pool:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
- rules:"M4 6h4m4 0h8M4 18h8m4 0h4M8 3v6h4V3zM12 15v6h4v-6z",
- tester:"M3 12h7c5 0 2-7 7-7h4m-4-3 4 3-4 3M9 12c6 0 3 7 8 7h4m-4-3 4 3-4 3",
- setup:"M9 3H4v18h16V3h-5M9 2h6v4H9zM8 11h8M8 15h5",
- refresh:"M20 10a8 8 0 1 0-1 6M20 4v6h-6",
- claude:"M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 8l18 8M3 16l18-8M8 21l8-18",
- codex:"m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16",
- opencode:"M4 4h16v16H4zM8 9l3 3-3 3m5 0h3",
- antigravity:"M2 19Q9 17 12 4q3 13 10 15M7 19l5-5 5 5",
- other:"m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"
+const $ = id => document.getElementById(id);
+const h = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const familyNames = new Map([["claude", "Claude"], ["codex", "Codex"], ["opencode", "OpenCode"], ["antigravity", "Antigravity"]]);
+const familyLabel = x => familyNames.get(x) || x;
+const levels = ["low", "medium", "high"];
+const title = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
+const distinct = items => [...new Set(items)].sort();
+const num = x => Number(x.toFixed(2));
+const displayName = row => (row?.display_name && row.display_name.trim()) ? row.display_name.trim() : null;
+const instanceHeading = row => displayName(row) || familyLabel(row.family);
+const pickHeading = p => displayName(p) || p.providerInstanceId;
+
+const svgPaths = {
+  pool: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  rules: "M4 6h4m4 0h8M4 18h8m4 0h4M8 3v6h4V3zM12 15v6h4v-6z",
+  tester: "M3 12h7c5 0 2-7 7-7h4m-4-3 4 3-4 3M9 12c6 0 3 7 8 7h4m-4-3 4 3-4 3",
+  setup: "M9 3H4v18h16V3h-5M9 2h6v4H9zM8 11h8M8 15h5",
+  refresh: "M20 10a8 8 0 1 0-1 6M20 4v6h-6",
+  claude: "M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 8l18 8M3 16l18-8M8 21l8-18",
+  codex: "m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16",
+  opencode: "M4 4h16v16H4zM8 9l3 3-3 3m5 0h3",
+  antigravity: "M2 19Q9 17 12 4q3 13 10 15M7 19l5-5 5 5",
+  other: "m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5",
+  chevron: "m6 9 6 6 6-6",
+  check: "M20 6 9 17l-5-5",
+  sun: "M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66 1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14-1.41-1.41M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  moon: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"
 };
-const icon=key=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${Object.hasOwn(paths,key)?paths[key]:paths.other}"/></svg>`;
-const tabs=document.querySelectorAll("[data-tab]");
-tabs.forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.tab)));
-$("open-help").insertAdjacentHTML("afterbegin",icon("setup"));
-$("refresh").insertAdjacentHTML("afterbegin",icon("refresh"));
-let statusData, draft, savedRules, profileLevel="medium", complexity="medium", tab="pool";
-let catalog=[], testChoice={model:null,thought_level:null};
-let loaded=0, sequence=0, timer, busy=false;
-async function api(path, body){
- const options={headers:{"X-Router-Token":"__TOKEN__"}};
- if(body!==undefined){
-  options.method="POST";
-  options.headers["Content-Type"]="application/json";
-  options.body=JSON.stringify(body);
- }
- const response=await fetch("/api/"+path,options);
- const data=await response.json();
- if(!response.ok) throw Error(data.error);
- return data;
+const icon = (key, cls = "") => `<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24"><path d="${Object.hasOwn(svgPaths, key) ? svgPaths[key] : svgPaths.other}"/></svg>`;
+
+/* Theme toggle with localStorage persistence */
+function resolvedTheme() {
+  const saved = localStorage.getItem("t3r-theme");
+  if (saved === "light" || saved === "dark") return saved;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-function notice(error){
- $("notice").hidden=!error;
- $("notice").textContent=error?.message||"";
+function applyTheme(mode) {
+  if (mode === "light" || mode === "dark") {
+    document.documentElement.setAttribute("data-theme", mode);
+  }
+  const btn = $("theme-toggle");
+  const isDark = resolvedTheme() === "dark";
+  btn.innerHTML = icon(isDark ? "sun" : "moon");
+  btn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  btn.title = isDark ? "Switch to light mode" : "Switch to dark mode";
 }
-function duration(s){
- s=Math.max(0,s);
- if(s<60)return s+"s";
- if(s<3600)return Math.floor(s/60)+"m "+(s%60)+"s";
- if(s<86400)return Math.floor(s/3600)+"h "+Math.floor(s%3600/60)+"m";
- return Math.floor(s/86400)+"d "+Math.floor(s%86400/3600)+"h";
+$("theme-toggle").onclick = () => {
+  const next = resolvedTheme() === "dark" ? "light" : "dark";
+  localStorage.setItem("t3r-theme", next);
+  applyTheme(next);
+};
+applyTheme(localStorage.getItem("t3r-theme"));
+
+/* Header icons */
+const tabs = document.querySelectorAll("[data-tab]");
+tabs.forEach(b => b.insertAdjacentHTML("afterbegin", icon(b.dataset.tab)));
+$("open-help").insertAdjacentHTML("afterbegin", icon("setup"));
+$("refresh").insertAdjacentHTML("afterbegin", icon("refresh"));
+
+/* State */
+let statusData, draft, savedRules, profileLevel = "medium", complexity = "medium", tab = "pool";
+let catalog = [], filterFamily = "", testFamily = "", testChoice = { model: null, thought_level: null };
+let loaded = 0, sequence = 0, timer, busy = false, openDropdown = null, ddSeq = 0;
+
+/* Custom accessible dropdown engine */
+function closeAllDropdowns(returnFocus = false) {
+  if (!openDropdown) return;
+  const dd = openDropdown;
+  openDropdown = null;
+  dd.classList.remove("open");
+  const trigger = dd.querySelector(".dd-trigger");
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    if (returnFocus) trigger.focus({ preventScroll: true });
+  }
+  dd.querySelectorAll(".dd-option.active").forEach(o => o.classList.remove("active"));
 }
-function tick(){
- const elapsed=Math.floor((Date.now()-loaded)/1000);
- document.querySelectorAll("[data-seconds]").forEach(t=>{
-  const sec=Number(t.dataset.seconds)-elapsed;
-  t.textContent=sec>0?duration(sec):"Due now";
- });
+
+document.addEventListener("click", e => {
+  if (openDropdown && !openDropdown.contains(e.target)) closeAllDropdowns();
+});
+document.addEventListener("keydown", e => {
+  if (!openDropdown) return;
+  const menu = openDropdown.querySelector(".dd-menu");
+  const opts = [...menu.querySelectorAll(".dd-option")];
+  const idx = opts.findIndex(o => o.classList.contains("active"));
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeAllDropdowns(true);
+  } else if (e.key === "Tab") {
+    closeAllDropdowns();
+  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const dir = e.key === "ArrowDown" ? 1 : -1;
+    const next = idx < 0 ? (dir > 0 ? 0 : opts.length - 1) : (idx + dir + opts.length) % opts.length;
+    opts.forEach((o, i) => o.classList.toggle("active", i === next));
+    opts[next]?.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    const next = e.key === "Home" ? 0 : opts.length - 1;
+    opts.forEach((o, i) => o.classList.toggle("active", i === next));
+    opts[next]?.scrollIntoView({ block: "nearest" });
+  } else if ((e.key === "Enter" || e.key === " ") && idx >= 0) {
+    e.preventDefault();
+    opts[idx].click();
+  }
+});
+
+function dropdownMarkup({ field = "", id = "", items = [], value = "", empty = "Select", disabled = false, mono = false, inline = false, ariaLabel = "" }) {
+  const uid = `dd-list-${++ddSeq}`;
+  const normalized = items.map(item => {
+    if (typeof item === "string") return { value: item, label: item, meta: "" };
+    if (Array.isArray(item)) return { value: item[0], label: item[1], meta: item[2] || "" };
+    return { value: item.value, label: item.label, meta: item.meta || "" };
+  });
+  const current = value ?? "";
+  if (current && !normalized.some(o => o.value === current)) {
+    normalized.push({ value: current, label: `${current} (not in cache)`, meta: "" });
+  }
+  const allOpts = [{ value: "", label: empty, meta: "" }, ...normalized];
+  const selectedOpt = allOpts.find(o => o.value === current) || allOpts[0];
+  const triggerAttrs = [
+    `type="button"`,
+    `class="dd-trigger"`,
+    `role="combobox"`,
+    `aria-haspopup="listbox"`,
+    `aria-expanded="false"`,
+    `aria-controls="${uid}"`,
+    field ? `data-field="${h(field)}"` : "",
+    id ? `id="${h(id)}"` : "",
+    ariaLabel ? `aria-label="${h(ariaLabel)}"` : "",
+    disabled ? "disabled" : ""
+  ].filter(Boolean).join(" ");
+
+  return `<div class="dd${inline ? " inline" : ""}" data-value="${h(current)}">
+    <button ${triggerAttrs}>
+      <span class="dd-value${mono && current ? " mono-val" : ""}${!current ? " placeholder" : ""}">${h(selectedOpt.label)}</span>
+      ${icon("chevron", "dd-chevron")}
+    </button>
+    <div class="dd-menu" role="listbox" id="${uid}">
+      ${allOpts.map(o => `<div class="dd-option" role="option" data-opt-value="${h(o.value)}" aria-selected="${o.value === current}">
+        <span class="dd-option-copy">
+          <span class="dd-option-label${mono && o.value ? " mono-val" : ""}">${h(o.label)}</span>
+          ${o.meta ? `<span class="dd-option-meta">${h(o.meta)}</span>` : ""}
+        </span>
+        ${icon("check", "dd-check")}
+      </div>`).join("")}
+    </div>
+  </div>`;
 }
-function clock(s){return s===null?"unknown":`<time data-seconds="${s}">${duration(s)}</time>`}
-function metric(w,kind,label){
- const n=w.remaining_pct;
- const bar=n===null?'<div class="unknown"></div>':`<progress aria-label="${label} remaining" class="${kind}" max="100" value="${n}"></progress>`;
- return `<div class="metric"><div class="row between"><span>${label}</span><strong>${n===null?"—":num(n)+"%"}</strong></div>
- ${bar}<small>${n===null?"Quota unknown":"Resets in "+clock(w.reset_after_seconds)}</small></div>`;
+
+function wireDropdowns(root, onPick) {
+  root.querySelectorAll(".dd").forEach(dd => {
+    const trigger = dd.querySelector(".dd-trigger");
+    const menu = dd.querySelector(".dd-menu");
+    if (!trigger || !menu || dd.dataset.wired) return;
+    dd.dataset.wired = "1";
+    trigger.addEventListener("click", e => {
+      e.stopPropagation();
+      if (trigger.disabled) return;
+      const isOpen = dd.classList.contains("open");
+      closeAllDropdowns();
+      if (!isOpen) {
+        dd.classList.add("open");
+        trigger.setAttribute("aria-expanded", "true");
+        openDropdown = dd;
+        const selected = menu.querySelector('.dd-option[aria-selected="true"]');
+        if (selected) {
+          menu.querySelectorAll(".dd-option").forEach(o => o.classList.toggle("active", o === selected));
+          selected.scrollIntoView({ block: "nearest" });
+        }
+      }
+    });
+    trigger.addEventListener("keydown", e => {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") && !dd.classList.contains("open")) {
+        e.preventDefault();
+        trigger.click();
+      }
+    });
+    menu.querySelectorAll(".dd-option").forEach(opt => {
+      opt.addEventListener("click", e => {
+        e.stopPropagation();
+        const nextVal = opt.dataset.optValue;
+        const labelEl = opt.querySelector(".dd-option-label");
+        const valEl = trigger.querySelector(".dd-value");
+        dd.dataset.value = nextVal;
+        valEl.textContent = labelEl.textContent;
+        valEl.classList.toggle("placeholder", !nextVal);
+        menu.querySelectorAll(".dd-option").forEach(o => o.setAttribute("aria-selected", String(o === opt)));
+        closeAllDropdowns(true);
+        if (onPick) onPick(trigger.dataset.field || "", nextVal, trigger);
+      });
+    });
+  });
 }
-function card(r){
- const key=r.providerInstanceId, reason=r.provider_issue?"provider unavailable":r.blocked_reason;
- const state=reason==="provider unavailable"?"Unavailable":reason?title(reason):r.below_reserve?"Reserve":"Eligible";
- const tone=reason==="provider unavailable"?"off":reason||r.below_reserve?"warn":"";
- return `<article><div class="row between"><div class="identity"><span class="symbol ${h(r.family)}">${icon(r.family)}</span>
- <div><h3>${h(family(r.family))}</h3><span class="mono">${h(key)}</span></div></div>
- <span class="badge pip ${tone}">${h(state)}</span></div>
- ${r.provider_issue?`<small>${h(r.provider_issue)}</small>`:""}
- ${metric(r.five_hour,"short","5-hour window")}${metric(r.weekly,"week","Weekly window")}
- <div class="foot row between"><span>${r.enabled?"Enabled":"Disabled"}${r.stale?" · Stale cache":""}</span>
- <span><b>${r.recent_dispatch_count}</b> recent · <b>${r.active_reservations}</b> held</span></div>
- ${r.cooldown_seconds?`<button class="clear" data-clear="${h(key)}">Clear cooldown · ${clock(r.cooldown_seconds)}</button>`:""}</article>`;
+
+function menu(label, key, items, selected, empty, disabled = false, mono = false) {
+  return `<label class="field"><span>${h(label)}</span>${dropdownMarkup({ field: key, items, value: selected, empty, disabled, mono })}</label>`;
 }
-function cards(){
- const rows=statusData.instances.filter(r=>!$("filter").value||r.family===$("filter").value);
- $("cards").innerHTML=rows.map(card).join("")||'<p>No enabled instances. Check T3 Settings → Providers.</p>';
- tick();
+
+function field(label, value, key, placeholder = "", mono = false) {
+  return `<label class="field"><span>${h(label)}</span><input data-field="${key}" value="${h(value)}" placeholder="${h(placeholder)}"${mono ? ' class="mono"' : ""}></label>`;
 }
-function options(id,values){
- const select=$(id), previous=select.value;
- const items=["",...values];
- if(JSON.stringify(items)===JSON.stringify([...select.options].map(x=>x.value)))return;
- select.replaceChildren(...items.map(v=>new Option(v?family(v):"All families",v)));
- select.value=items.includes(previous)?previous:"";
+
+/* API helper */
+async function api(path, body) {
+  const options = { headers: { "X-Router-Token": "__TOKEN__" } };
+  if (body !== undefined) {
+    options.method = "POST";
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch("/api/" + path, options);
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error);
+  return data;
 }
-async function refresh(){
- if(busy)return;
- busy=true;
- $("refresh").disabled=true;
- try{
-  statusData=await api("status");
-  loaded=Date.now();
-  const rows=statusData.instances;
-  $("summary").textContent=`${rows.length} enabled  ·  ${rows.filter(r=>!r.blocked_reason&&!r.below_reserve).length} eligible  ·  ${rows.filter(r=>r.cooldown_seconds).length} cooling down`;
-  $("updated").textContent="Updated "+new Date().toLocaleTimeString();
-  if($("connection").textContent==="Offline")notice();
-  $("connection").textContent="Local";
-  $("picks").innerHTML=levels.map((level,i)=>{
-   const p=statusData.top_picks[level];
-   return `<div class="pick"><span class="kicker"><span class="steps">${levels.map((_,j)=>`<i class="${j<=i?"lit":""}"></i>`).join("")}</span>${title(level)} pick</span>
-    <b>${p?h(p.providerInstanceId):"No eligible route"}</b><span class="mono">${p?h(p.model||"T3 default"):"Check rules and limits"}</span></div>`;
-  }).join("");
-  options("filter",distinct(rows.map(r=>r.family)));
-  cards();
-  if(tab==="tester"||tab==="rules")await loadCatalog();
-  if(tab==="tester")preview();
- }catch(e){$("connection").textContent="Offline";notice(e)}
- finally{busy=false;$("refresh").disabled=false}
+function notice(error) {
+  $("notice").hidden = !error;
+  $("notice").textContent = error?.message || "";
 }
-$("refresh").onclick=()=>{notice();refresh()};
-$("filter").onchange=cards;
-$("cards").onclick=async e=>{
- const b=e.target.closest("[data-clear]");
- if(!b)return;
- b.disabled=true;
- try{notice();await api("clear-cooldown",{instance_id:b.dataset.clear});await refresh()}
- catch(err){notice(err);b.disabled=false}
+function duration(s) {
+  s = Math.max(0, s);
+  if (s < 60) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+  if (s < 86400) return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+  return Math.floor(s / 86400) + "d " + Math.floor((s % 86400) / 3600) + "h";
+}
+function tick() {
+  const elapsed = Math.floor((Date.now() - loaded) / 1000);
+  document.querySelectorAll("[data-seconds]").forEach(t => {
+    const sec = Number(t.dataset.seconds) - elapsed;
+    t.textContent = sec > 0 ? duration(sec) : "Due now";
+  });
+}
+const clock = s => s === null ? "unknown" : `<time data-seconds="${s}">${duration(s)}</time>`;
+
+function metric(w, kind, label) {
+  const n = w.remaining_pct;
+  const fillCls = n !== null && n <= 15 ? "low" : kind;
+  const bar = n === null
+    ? '<div class="bar-unknown"></div>'
+    : `<div class="bar-track" role="progressbar" aria-label="${label} remaining" aria-valuenow="${num(n)}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill ${fillCls}" style="width:${Math.max(0, Math.min(100, n))}%"></div></div>`;
+  return `<div class="metric">
+    <div class="metric-head"><span>${label}</span><strong>${n === null ? "—" : num(n) + "%"}</strong></div>
+    ${bar}
+    <small>${n === null ? "Quota unknown" : "Resets in " + clock(w.reset_after_seconds)}</small>
+  </div>`;
+}
+
+function card(r) {
+  const key = r.providerInstanceId;
+  const name = instanceHeading(r);
+  const reason = r.provider_issue ? "provider unavailable" : r.blocked_reason;
+  const state = reason === "provider unavailable" ? "Unavailable" : reason ? title(reason) : r.below_reserve ? "Reserve" : "Eligible";
+  const tone = reason === "provider unavailable" ? "off" : reason || r.below_reserve ? "warn" : "";
+  return `<article>
+    <div class="card-head">
+      <div class="identity">
+        <span class="symbol ${h(r.family)}">${icon(r.family)}</span>
+        <div class="identity-copy">
+          <h3 title="${h(name)}">${h(name)}</h3>
+          <span class="identity-id" title="${h(key)}">${h(key)}</span>
+        </div>
+      </div>
+      <span class="badge ${tone}">${h(state)}</span>
+    </div>
+    ${r.provider_issue ? `<div class="issue-note">${h(r.provider_issue)}</div>` : ""}
+    ${metric(r.five_hour, "short", "5-hour window")}
+    ${metric(r.weekly, "week", "Weekly window")}
+    <div class="card-foot">
+      <span>${r.enabled ? "Enabled" : "Disabled"}${r.stale ? " · Stale cache" : ""}</span>
+      <span><b>${r.recent_dispatch_count}</b> recent · <b>${r.active_reservations}</b> held</span>
+    </div>
+    ${r.cooldown_seconds ? `<button type="button" class="clear" data-clear="${h(key)}">Clear cooldown · ${clock(r.cooldown_seconds)}</button>` : ""}
+  </article>`;
+}
+
+function renderFilterDropdown(values) {
+  const items = values.map(v => ({ value: v, label: familyLabel(v) }));
+  if (filterFamily && !values.includes(filterFamily)) filterFamily = "";
+  $("filter-wrap").innerHTML = dropdownMarkup({
+    id: "filter",
+    items,
+    value: filterFamily,
+    empty: "All families",
+    inline: true,
+    ariaLabel: "Filter by provider family"
+  });
+  wireDropdowns($("filter-wrap"), (_, val) => {
+    filterFamily = val;
+    cards();
+  });
+}
+
+function cards() {
+  const rows = statusData.instances.filter(r => !filterFamily || r.family === filterFamily);
+  $("cards").innerHTML = rows.map(card).join("") || '<div class="panel empty">No enabled instances match this filter. Check T3 Settings &gt; Providers.</div>';
+  tick();
+}
+
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  $("refresh").disabled = true;
+  try {
+    statusData = await api("status");
+    loaded = Date.now();
+    const rows = statusData.instances;
+    $("summary").textContent = `${rows.length} enabled · ${rows.filter(r => !r.blocked_reason && !r.below_reserve).length} eligible · ${rows.filter(r => r.cooldown_seconds).length} cooling down`;
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+    if ($("connection").textContent === "Offline") notice();
+    $("connection").textContent = "Local";
+    $("connection").classList.remove("offline");
+    $("picks").innerHTML = levels.map((level, i) => {
+      const p = statusData.top_picks[level];
+      const heading = p ? pickHeading(p) : "No eligible route";
+      const subId = p && displayName(p) ? p.providerInstanceId : (p ? p.family : "Check rules and limits");
+      const modelLabel = p ? (p.model || "T3 default") + (p.thought_level ? " / " + p.thought_level : "") : "—";
+      return `<div class="pick">
+        <span class="kicker"><span class="steps">${levels.map((_, j) => `<i class="${j <= i ? "lit" : ""}"></i>`).join("")}</span>${title(level)} pick</span>
+        <span class="pick-name" title="${h(heading)}">${h(heading)}</span>
+        <span class="pick-id" title="${h(subId)}">${h(subId)}</span>
+        <span class="pick-model" title="${h(modelLabel)}">${h(modelLabel)}</span>
+      </div>`;
+    }).join("");
+    renderFilterDropdown(distinct(rows.map(r => r.family)));
+    cards();
+    if (tab === "tester" || tab === "rules") await loadCatalog();
+    if (tab === "tester") preview();
+  } catch (e) {
+    $("connection").textContent = "Offline";
+    $("connection").classList.add("offline");
+    notice(e);
+  } finally {
+    busy = false;
+    $("refresh").disabled = false;
+  }
+}
+
+$("refresh").onclick = () => { notice(); refresh(); };
+$("cards").onclick = async e => {
+  const b = e.target.closest("[data-clear]");
+  if (!b) return;
+  b.disabled = true;
+  try { notice(); await api("clear-cooldown", { instance_id: b.dataset.clear }); await refresh(); }
+  catch (err) { notice(err); b.disabled = false; }
 };
 
-const labels={five_hour:"5-hour window", weekly:"Weekly window", reset_urgency:"Reset urgency", recent_dispatch_penalty:"Recent dispatch penalty"};
-function choices(id,items,selected,onpick,label=title){
- $(id).replaceChildren(...items.map(x=>{
-  const button=document.createElement("button");
-  button.type="button";button.textContent=label(x);
-  button.setAttribute("aria-pressed",String(selected(x)));
-  button.onclick=()=>onpick(x);
-  return button;
- }));
-}
-function field(label,value,key,placeholder=""){
- return `<label><span>${h(label)}</span><input data-field="${key}" value="${h(value)}" placeholder="${h(placeholder)}"></label>`;
-}
-const families=()=>distinct(catalog.map(i=>i.family));
-const familyEntries=f=>catalog.filter(i=>!f||i.family===f);
-function menu(label,key,items,selected,empty,disabled=false){
- const value=selected??"";
- const choices=items.map(item=>typeof item==="string"?[item,item]:item);
- if(value&&!choices.some(([v])=>v===value))choices.push([value,value+" (not in cache)"]);
- return `<label><span>${h(label)}</span><select data-field="${key}" ${disabled?"disabled":""}>
-  <option value="">${h(empty)}</option>
-  ${choices.map(([v,text])=>`<option value="${h(v)}" ${v===value?"selected":""}>${h(text)}</option>`).join("")}
- </select></label>`;
-}
-function targetFields(entries,values,testing=false){
- const models=distinct(entries.flatMap(i=>Object.keys(i.models)));
- const model=values?.model==="auto"?null:values?.model;
- const thought=values?.thought_level;
- const opts=distinct(entries.flatMap(entry=>Object.entries(entry.models)
-   .filter(([slug])=>!model||slug===model).flatMap(([,levels])=>levels)));
- const modelLabel=testing?"Model override":"Model", thoughtLabel=testing?"Thought override":"Thought level";
- const modelHint=testing?"Use saved rules":"Auto";
- if(values&&!models.length&&entries.length){
-  return field(modelLabel,model??"","model",modelHint)+field(thoughtLabel,thought??"","thought_level","Default");
- }
- return menu(modelLabel,"model",models,model,modelHint,!values)+
-  menu(thoughtLabel,"thought_level",opts,thought,testing?"Use saved rules":"Provider default",!values||(!opts.length&&!thought));
-}
-function bindings(){
- const parent=draft.preferred_orchestrator;
- const instances=catalog.map(i=>[i.instance_id,family(i.family)+" / "+i.instance_id]);
- $("parent-bind").innerHTML=`<div class="binding" data-scope="parent">
-  ${menu("Parent instance","instance_id",instances,parent?.instance_id,"No preference")}
-  ${targetFields(catalog.filter(i=>i.instance_id===parent?.instance_id),parent)}
- </div>`;
- const choices=families().map(f=>[f,family(f)]);
- $("bindings").innerHTML=["global",...levels].map(scope=>{
-  const lock=draft.locked_executors[scope];
-  const defaultLabel=scope==="global"?"No lock":"Use global";
-  return `<div class="binding" data-scope="${scope}" role="group" aria-label="${title(scope)} executor">
-   <b>${title(scope)}</b>${menu("Family","family",choices,lock?.family,defaultLabel)}
-   ${targetFields(familyEntries(lock?.family),lock)}</div>`;
- }).join("");
-}
-function updateField(values,input){
- const key=input.dataset.field;
- values[key]=input.value.trim()||(key==="model"?"auto":null);
- if(key==="model"&&input.tagName==="SELECT")values.thought_level=null;
-}
-function bindingChange(e){
- const input=e.target, scope=input.closest(".binding").dataset.scope, key=input.dataset.field;
- if(key==="instance_id"){
-  const entry=catalog.find(i=>i.instance_id===input.value);
-  draft.preferred_orchestrator=entry?{family:entry.family,instance_id:entry.instance_id,model:"auto",thought_level:null}:null;
- }else if(key==="family"){
-  draft.locked_executors[scope]=input.value?{family:input.value,model:"auto",thought_level:null}:null;
- }else{
-  const values=scope==="parent"?draft.preferred_orchestrator:draft.locked_executors[scope];
-  updateField(values,input);
- }
- dirty();
- if(input.tagName==="SELECT"&&key!=="thought_level"){
-  bindings();
-  document.querySelector(`[data-scope="${scope}"] [data-field="${key}"]`).focus({preventScroll:true});
- }
-}
-for(const id of ["parent-bind","bindings"])$(id).oninput=bindingChange;
-async function loadCatalog(){
- const next=await api("catalog");
- const changed=JSON.stringify(next)!==JSON.stringify(catalog);
- catalog=next;
- options("lock",families());
- if(changed&&draft){bindings();profiles();access();custom()}
- if(changed||!$("test-model").children.length)testFields();
-}
-function access(){
- const allowed=draft.allowed_families;
- choices("families",["",...families()],x=>x?allowed.includes(x):!allowed.length,x=>{
-  draft.allowed_families=x?[x]:[];
-  access();dirty();
- },x=>x?family(x)+" only":"All");
- const ids=distinct([...statusData.instances.map(r=>r.providerInstanceId),...draft.denied_instances]);
- $("excluded").innerHTML=ids.map(id=>`<label class="check"><input type="checkbox" value="${h(id)}" ${draft.denied_instances.includes(id)?"checked":""}>${h(id)}</label>`).join("")||"No instances";
- const limits=[];
- if(draft.denied_families.length)limits.push("Denied families · "+draft.denied_families.join(", "));
- if(draft.allowed_instances.length)limits.push("Allowed IDs · "+draft.allowed_instances.join(", "));
- $("additional").textContent=limits.join(" / ");
-}
-function sliders(id,values,percent){
- $(id).innerHTML=Object.entries(values).map(([key,n])=>{
-  const max=percent?100:Math.max(n,key==="recent_dispatch_penalty"?30:2);
-  return `<label><span class="slider">${h(labels[key])}<output>${n}${percent?"%":""}</output></span>
-  <input type="range" min="0" max="${max}" step="${percent||key==="recent_dispatch_penalty"?1:0.05}" value="${n}" data-key="${key}"></label>`;
- }).join("");
- $(id).oninput=e=>{
-  const input=e.target;
-  values[input.dataset.key]=input.valueAsNumber;
-  input.closest("label").querySelector("output").textContent=input.value+(percent?"%":"");
- };
-}
-function profiles(){
- choices("levels",levels,l=>l===profileLevel,l=>{profileLevel=l;profiles()});
- const data=draft.complexity_profiles[profileLevel];
- $("profiles").innerHTML=families().map(f=>{
-  const profile=Object.hasOwn(data,f)?data[f]:{model:"auto",thought_level:profileLevel};
-  return `<div class="profile" data-family="${h(f)}"><b>${h(family(f))}</b>
-   ${targetFields(familyEntries(f),profile)}</div>`;
- }).join("")||'<small>No enabled instances found.</small>';
-}
-$("profiles").oninput=e=>{
- const input=e.target,f=input.closest(".profile").dataset.family;
- const data=draft.complexity_profiles[profileLevel];
- if(!Object.hasOwn(data,f))data[f]={model:"auto",thought_level:profileLevel};
- updateField(data[f],input);
- dirty();
- if(input.tagName==="SELECT"&&input.dataset.field==="model"){
-  profiles();
-  document.querySelector(`[data-family="${f}"] [data-field=model]`).focus({preventScroll:true});
- }
+/* Rules editor helpers */
+const labels = {
+  five_hour: "5-hour window",
+  weekly: "Weekly window",
+  reset_urgency: "Reset urgency",
+  recent_dispatch_penalty: "Recent dispatch penalty"
 };
-function custom(){
- $("custom").innerHTML=draft.custom_rules.map((r,i)=>`<div class="custom" data-index="${i}">
- ${field("Tags",r.tags.join(", "),"tags","quick-edit")}
- ${field("Keywords",r.keywords.join(", "),"keywords","architecture")}
- ${menu("Complexity","complexity",levels.map(l=>[l,title(l)]),r.complexity,"Unchanged")}
- <div class="stack">${menu("Preferred families","preferred_families",families().filter(f=>!r.preferred_families.includes(f)).map(f=>[f,family(f)]),"","Add family")}
- <div class="choices">${r.preferred_families.map((f,index)=>`<button type="button" data-drop="${index}" aria-label="Remove ${h(family(f))} preference">${index+1}. ${h(family(f))} ×</button>`).join("")}</div></div>
- <button type="button" data-remove="${i}">Remove</button></div>`).join("")||'<small>No custom rules. Add a rule to route by tag or keyword.</small>';
+function choices(id, items, selected, onpick, label = title) {
+  $(id).replaceChildren(...items.map(x => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label(x);
+    button.setAttribute("aria-pressed", String(selected(x)));
+    button.onclick = () => onpick(x);
+    return button;
+  }));
 }
-$("custom").oninput=e=>{
- const key=e.target.dataset.field;
- if(!key)return;
- const rule=draft.custom_rules[e.target.closest(".custom").dataset.index];
- if(key==="preferred_families"){
-  if(e.target.value)rule.preferred_families.push(e.target.value);
-  custom();
- }else rule[key]=key==="complexity"?(e.target.value||null):split(e.target.value);
- dirty();
-};
-$("custom").onclick=e=>{
- if(e.target.hasAttribute("data-remove")){
-  draft.custom_rules.splice(Number(e.target.dataset.remove),1);
- }else if(e.target.hasAttribute("data-drop")){
-  draft.custom_rules[e.target.closest(".custom").dataset.index].preferred_families.splice(Number(e.target.dataset.drop),1);
- }else return;
- custom();dirty();
-};
-$("add").onclick=()=>{
- draft.custom_rules.push({tags:[],keywords:[],preferred_families:[],complexity:null});
- custom();dirty();$("custom").lastElementChild.querySelector("input").focus();
-};
-function edit(rules){
- savedRules=rules;
- draft=structuredClone(rules);
- bindings();access();profiles();custom();
- sliders("reserves",draft.reserve_floor_pct,true);sliders("weights",draft.weights,false);
- sliders("thresholds",draft.handoff_threshold_pct,true);
- $("folder").value=draft.handoff_dir;
- setMinutes(draft.cooldown_minutes_on_limit);
- $("saved").textContent="Saved rules";$("save").disabled=true;$("discard").disabled=true;
-}
-function dirty(){
- $("saved").textContent="Unsaved changes";$("save").disabled=false;$("discard").disabled=false;
-}
-$("editor").oninput=dirty;
-function setMinutes(n){
- $("cooldown").max=Math.max(180,n);
- $("cooldown").value=n;
- $("minutes").value=n;
- draft.cooldown_minutes_on_limit=n;
-}
-$("cooldown").oninput=e=>setMinutes(e.target.valueAsNumber);
-$("minutes").oninput=e=>{if(e.target.validity.valid)setMinutes(e.target.valueAsNumber)};
-$("folder").oninput=e=>draft.handoff_dir=e.target.value.trim();
-function showGroup(group){
- document.querySelectorAll("[data-group]").forEach(button=>{
-  const active=button.dataset.group===group;
-  if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
-  $(button.dataset.group).hidden=!active;
- });
-}
-document.querySelectorAll("[data-group]").forEach(b=>b.onclick=()=>showGroup(b.dataset.group));
-$("editor").addEventListener("invalid",e=>{
- const group=e.target.closest("#limits,#routing,#tags-group");
- if(group)showGroup(group.id);
-},true);
-$("excluded").onchange=()=>{
- draft.denied_instances=[...$("excluded").querySelectorAll(":checked")].map(i=>i.value);
-};
-$("discard").onclick=async()=>{
- try{notice();edit(await api("rules"))}catch(e){notice(e)}
-};
-$("editor").onsubmit=async e=>{
- e.preventDefault();
- const patch={};
- for(const key of Object.keys(draft)){
-  if(JSON.stringify(draft[key])!==JSON.stringify(savedRules[key])) patch[key]=draft[key];
- }
- $("editor").inert=true;
- try{notice();edit(await api("rules",patch));$("saved").textContent="Changes saved";await refresh()}
- catch(err){notice(err)}
- finally{$("editor").inert=false}
-};
-function testLevels(){
- choices("complexity",levels,l=>l===complexity,l=>{complexity=l;testLevels();preview()});
-}
-function testFields(){
- const entries=familyEntries($("lock").value);
- $("test-model").innerHTML=targetFields(entries,testChoice,true);
-}
-$("test-model").oninput=e=>{
- const input=e.target;
- testChoice[input.dataset.field]=input.value.trim()||null;
- if(input.tagName==="SELECT"&&input.dataset.field==="model"){
-  testChoice.thought_level=null;
-  testFields();
-  $("test-model").querySelector("[data-field=model]").focus({preventScroll:true});
- }
- queuePreview();
-};
-async function preview(){
- clearTimeout(timer);
- const request=++sequence;
- const familyLock=$("lock").value;
- try{
-  const p=await api("preview",{complexity,task_tags:split($("tags").value),prompt_override:{family:familyLock||null,...testChoice}});
-  if(request!==sequence)return;
-  $("result").innerHTML=`<div class="row between"><div><span class="kicker">${title(p.complexity)} · winner</span><h2 class="mono">${h(p.providerInstanceId)}</h2></div>
-  <span class="score">${num(p.score)} pts</span></div>
-  <h3>Delegate target</h3><pre>${h(JSON.stringify(p.target,null,2))}</pre>
-  <h3>Score breakdown</h3><div>${Object.entries(p.score_breakdown).map(([key,n])=>`<div class="row between">${h(labels[key])}<strong>${n>0?"+":""}${num(n)}</strong></div>`).join("")}</div>
-  <small>${h(p.reason)}</small>
-<h3>Fallback order</h3><div class="fallback">${p.fallback_candidates.map((c,i)=>`<div class="row between">
-   <span class="mono"><b>${i+1}. ${h(c.providerInstanceId)}</b><small>${h(c.model||"T3 default")}${c.thought_level?" / "+h(c.thought_level):""}</small></span><strong>${num(c.score)} pts</strong></div>`).join("")||'<small>No other eligible instances.</small>'}</div>`;
- }catch(e){if(request===sequence)$("result").textContent=e.message}
-}
-function queuePreview(){
- clearTimeout(timer);sequence++;timer=setTimeout(preview,180);
-}
-$("tags").oninput=queuePreview;
-$("lock").onchange=()=>{
- testChoice={model:null,thought_level:null};testFields();preview();
-};
-$("run").onclick=preview;
-$("reset-test").onclick=()=>{$("lock").value="";$("lock").onchange()};
-async function diagnostics(){
- $("check").disabled=true;
- try{const report=await api("doctor");$("report").textContent=report.lines.join("\n")}
- catch(e){$("report").textContent=e.message}
- finally{$("check").disabled=false}
-}
-$("check").onclick=diagnostics;
-$("copy").onclick=async()=>{
- try{
-  await navigator.clipboard.writeText($("snippet").textContent);
-  $("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy JSON",1600);
- }catch{
-  const range=document.createRange();range.selectNodeContents($("snippet"));
-  const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
-  $("copy").textContent="Select and copy";
- }
-};
-function showLinks(info,updated){
- const entries=Object.entries(info.files);
- const ready=entries.filter(([,state])=>state!=="missing");
- const linked=ready.length>0&&ready.every(([,state])=>state==="linked");
- const unsafe=ready.some(([,state])=>state==="unsafe");
- $("guide-path").textContent=info.guide;
- $("link-list").innerHTML=entries.map(([name,state])=>`<div class="row between"><span class="mono">${h(name)}</span>
-  <span class="badge ${state==="linked"?"":state==="unsafe"?"off":"warn"}">${h(state==="missing"?"No file":title(state))}</span></div>`).join("");
- const toggle=$("toggle-links");
- toggle.disabled=unsafe||!ready.length;
- toggle.textContent=linked?"Unlink rules":"Link rules";
- toggle.dataset.enable=String(!linked);
- let message=updated?"Changes saved. Open a new T3 thread.":"";
- if(!info.current)message="Run t3-router init to refresh the guide.";
- if(!ready.length)message="Create your agent’s global file to enable linking. Only existing files are edited.";
- if(unsafe)message="Check file links, encoding and marker pairs before editing.";
- $("link-result").textContent=message;
-}
-async function links(enabled){
- const button=$("toggle-links");button.disabled=true;
- try{
-  const info=await api("links",enabled===undefined?undefined:{enabled});
-  showLinks(info,enabled!==undefined);
-  if(enabled!==undefined)diagnostics();
- }catch(e){
-  $("link-result").textContent=e.message;
-  button.disabled=enabled===undefined;
- }
-}
-$("toggle-links").onclick=()=>links($("toggle-links").dataset.enable==="true");
-$("open-help").onclick=async()=>{
- const drawer=$("setup");
- if(drawer.open)return;
- drawer.showModal();drawer.scrollTop=0;
- links();diagnostics();$("copy").disabled=true;
- try{
-  $("snippet").textContent=JSON.stringify(await api("setup"),null,2);
-  $("copy").disabled=false;
- }catch(e){$("snippet").textContent=e.message}
-};
-$("close-help").onclick=()=>$("setup").close();
-$("setup").onclick=e=>{
- if(e.target===$("setup")&&e.clientX<$("setup").getBoundingClientRect().left)$("setup").close();
-};
-$("setup").onclose=()=>$("open-help").focus({preventScroll:true});
-async function openTab(next){
- notice();tab=next;
- tabs.forEach(b=>{
-  const active=b.dataset.tab===tab;
-  if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
-  $(b.dataset.tab).hidden=!active;
- });
- try{
-  if(tab==="rules"||tab==="tester") await loadCatalog();
-  if(tab==="rules"&&(!draft||$("save").disabled)){
-   if(!statusData)statusData=await api("status");
-   const latest=await api("rules");
-   if(!draft||$("save").disabled)edit(latest);
-   $("editor-loading").hidden=true;$("editor").hidden=false;
+const families = () => distinct(catalog.map(i => i.family));
+const familyEntries = f => catalog.filter(i => !f || i.family === f);
+
+function targetFields(entries, values, testing = false) {
+  const models = distinct(entries.flatMap(i => Object.keys(i.models)));
+  const model = values?.model === "auto" ? null : values?.model;
+  const thought = values?.thought_level;
+  const opts = distinct(entries.flatMap(entry =>
+    Object.entries(entry.models).filter(([slug]) => !model || slug === model).flatMap(([, lvls]) => lvls)
+  ));
+  const modelLabel = testing ? "Model override" : "Model";
+  const thoughtLabel = testing ? "Thought override" : "Thought level";
+  const modelHint = testing ? "Use saved rules" : "Auto";
+  if (values && !models.length && entries.length) {
+    return field(modelLabel, model ?? "", "model", modelHint, true) + field(thoughtLabel, thought ?? "", "thought_level", "Default", true);
   }
-  if(tab==="tester"){testLevels();preview()}
- }catch(e){notice(e)}
+  return menu(modelLabel, "model", models, model, modelHint, !values, true) +
+    menu(thoughtLabel, "thought_level", opts, thought, testing ? "Use saved rules" : "Provider default", !values || (!opts.length && !thought), true);
 }
-tabs.forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+
+function handleBindingPick(scope, key, val) {
+  if (key === "instance_id") {
+    const entry = catalog.find(i => i.instance_id === val);
+    draft.preferred_orchestrator = entry ? { family: entry.family, instance_id: entry.instance_id, model: "auto", thought_level: null } : null;
+  } else if (key === "family") {
+    draft.locked_executors[scope] = val ? { family: val, model: "auto", thought_level: null } : null;
+  } else {
+    const values = scope === "parent" ? draft.preferred_orchestrator : draft.locked_executors[scope];
+    values[key] = val.trim() || (key === "model" ? "auto" : null);
+    if (key === "model") values.thought_level = null;
+  }
+  dirty();
+  if (key !== "thought_level") {
+    bindings();
+    document.querySelector(`[data-scope="${scope}"] [data-field="${key}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+function bindings() {
+  const parent = draft.preferred_orchestrator;
+  const instances = catalog.map(i => ({
+    value: i.instance_id,
+    label: displayName(i) || familyLabel(i.family),
+    meta: i.instance_id
+  }));
+  $("parent-bind").innerHTML = `<div class="binding" data-scope="parent">
+    ${menu("Parent instance", "instance_id", instances, parent?.instance_id, "No preference")}
+    ${targetFields(catalog.filter(i => i.instance_id === parent?.instance_id), parent)}
+  </div>`;
+  wireDropdowns($("parent-bind"), (key, val) => handleBindingPick("parent", key, val));
+
+  const famChoices = families().map(f => [f, familyLabel(f)]);
+  $("bindings").innerHTML = ["global", ...levels].map(scope => {
+    const lock = draft.locked_executors[scope];
+    const defaultLabel = scope === "global" ? "No lock" : "Use global";
+    return `<div class="binding" data-scope="${scope}" role="group" aria-label="${title(scope)} executor">
+      <b>${title(scope)}</b>
+      ${menu("Family", "family", famChoices, lock?.family, defaultLabel)}
+      ${targetFields(familyEntries(lock?.family), lock)}
+    </div>`;
+  }).join("");
+  $("bindings").querySelectorAll(".binding").forEach(row => {
+    const scope = row.dataset.scope;
+    wireDropdowns(row, (key, val) => handleBindingPick(scope, key, val));
+  });
+}
+
+for (const id of ["parent-bind", "bindings"]) {
+  $(id).addEventListener("input", e => {
+    const input = e.target;
+    if (input.tagName !== "INPUT") return;
+    const scope = input.closest(".binding").dataset.scope;
+    const key = input.dataset.field;
+    const values = scope === "parent" ? draft.preferred_orchestrator : draft.locked_executors[scope];
+    values[key] = input.value.trim() || (key === "model" ? "auto" : null);
+    dirty();
+  });
+}
+
+async function loadCatalog() {
+  const next = await api("catalog");
+  const changed = JSON.stringify(next) !== JSON.stringify(catalog);
+  catalog = next;
+  renderLockDropdown();
+  if (changed && draft) { bindings(); profiles(); access(); custom(); }
+  if (changed || !$("test-model").children.length) testFields();
+}
+
+function access() {
+  const allowed = draft.allowed_families;
+  choices("families", ["", ...families()], x => x ? allowed.includes(x) : !allowed.length, x => {
+    draft.allowed_families = x ? [x] : [];
+    access();
+    dirty();
+  }, x => x ? familyLabel(x) + " only" : "All");
+  const byId = new Map((statusData?.instances || []).map(r => [r.providerInstanceId, r]));
+  const ids = distinct([...(statusData?.instances || []).map(r => r.providerInstanceId), ...draft.denied_instances]);
+  $("excluded").innerHTML = ids.map(id => {
+    const row = byId.get(id);
+    const label = row ? instanceHeading(row) : id;
+    return `<label class="check-card">
+      <input type="checkbox" value="${h(id)}" ${draft.denied_instances.includes(id) ? "checked" : ""}>
+      <span class="check-card-copy">
+        <span class="check-card-name">${h(label)}</span>
+        <span class="check-card-id">${h(id)}</span>
+      </span>
+    </label>`;
+  }).join("") || '<small>No instances</small>';
+  const limits = [];
+  if (draft.denied_families.length) limits.push("Denied families · " + draft.denied_families.join(", "));
+  if (draft.allowed_instances.length) limits.push("Allowed IDs · " + draft.allowed_instances.join(", "));
+  $("additional").textContent = limits.join(" / ");
+}
+
+function sliders(id, values, percent) {
+  $(id).innerHTML = Object.entries(values).map(([key, n]) => {
+    const max = percent ? 100 : Math.max(n, key === "recent_dispatch_penalty" ? 30 : 2);
+    return `<label class="field">
+      <span class="slider-head"><span>${h(labels[key])}</span><output>${n}${percent ? "%" : ""}</output></span>
+      <input type="range" min="0" max="${max}" step="${percent || key === "recent_dispatch_penalty" ? 1 : 0.05}" value="${n}" data-key="${key}">
+    </label>`;
+  }).join("");
+  $(id).oninput = e => {
+    const input = e.target;
+    values[input.dataset.key] = input.valueAsNumber;
+    input.closest("label").querySelector("output").textContent = input.value + (percent ? "%" : "");
+  };
+}
+
+function profiles() {
+  choices("levels", levels, l => l === profileLevel, l => { profileLevel = l; profiles(); });
+  const data = draft.complexity_profiles[profileLevel];
+  $("profiles").innerHTML = families().map(f => {
+    const profile = Object.hasOwn(data, f) ? data[f] : { model: "auto", thought_level: profileLevel };
+    return `<div class="profile" data-family="${h(f)}"><b>${h(familyLabel(f))}</b>${targetFields(familyEntries(f), profile)}</div>`;
+  }).join("") || '<small>No enabled instances found.</small>';
+  $("profiles").querySelectorAll(".profile").forEach(row => {
+    const f = row.dataset.family;
+    wireDropdowns(row, (key, val) => {
+      if (!Object.hasOwn(data, f)) data[f] = { model: "auto", thought_level: profileLevel };
+      data[f][key] = val.trim() || (key === "model" ? "auto" : null);
+      if (key === "model") data[f].thought_level = null;
+      dirty();
+      if (key === "model") {
+        profiles();
+        document.querySelector(`[data-family="${f}"] [data-field="model"]`)?.focus({ preventScroll: true });
+      }
+    });
+  });
+}
+$("profiles").addEventListener("input", e => {
+  const input = e.target;
+  if (input.tagName !== "INPUT") return;
+  const f = input.closest(".profile").dataset.family;
+  const data = draft.complexity_profiles[profileLevel];
+  if (!Object.hasOwn(data, f)) data[f] = { model: "auto", thought_level: profileLevel };
+  data[f][input.dataset.field] = input.value.trim() || (input.dataset.field === "model" ? "auto" : null);
+  dirty();
+});
+
+function custom() {
+  $("custom").innerHTML = draft.custom_rules.map((r, i) => `<div class="custom" data-index="${i}">
+    ${field("Tags", r.tags.join(", "), "tags", "quick-edit")}
+    ${field("Keywords", r.keywords.join(", "), "keywords", "architecture")}
+    ${menu("Complexity", "complexity", levels.map(l => [l, title(l)]), r.complexity, "Unchanged")}
+    <div class="stack">
+      ${menu("Preferred families", "preferred_families", families().filter(f => !r.preferred_families.includes(f)).map(f => [f, familyLabel(f)]), "", "Add family")}
+      <div class="choices">${r.preferred_families.map((f, index) => `<button type="button" data-drop="${index}" aria-label="Remove ${h(familyLabel(f))} preference">${index + 1}. ${h(familyLabel(f))} ×</button>`).join("")}</div>
+    </div>
+    <button type="button" data-remove="${i}">Remove</button>
+  </div>`).join("") || '<small>No custom rules. Add a rule to route by tag or keyword.</small>';
+  $("custom").querySelectorAll(".custom").forEach(row => {
+    const rule = draft.custom_rules[Number(row.dataset.index)];
+    wireDropdowns(row, (key, val) => {
+      if (key === "preferred_families") {
+        if (val) rule.preferred_families.push(val);
+        custom();
+      } else {
+        rule[key] = val || null;
+      }
+      dirty();
+    });
+  });
+}
+$("custom").addEventListener("input", e => {
+  const input = e.target;
+  if (input.tagName !== "INPUT") return;
+  const key = input.dataset.field;
+  if (!key) return;
+  const rule = draft.custom_rules[Number(input.closest(".custom").dataset.index)];
+  rule[key] = split(input.value);
+  dirty();
+});
+$("custom").onclick = e => {
+  const removeBtn = e.target.closest("[data-remove]");
+  const dropBtn = e.target.closest("[data-drop]");
+  if (removeBtn) {
+    draft.custom_rules.splice(Number(removeBtn.dataset.remove), 1);
+  } else if (dropBtn) {
+    draft.custom_rules[Number(dropBtn.closest(".custom").dataset.index)].preferred_families.splice(Number(dropBtn.dataset.drop), 1);
+  } else return;
+  custom();
+  dirty();
+};
+$("add").onclick = () => {
+  draft.custom_rules.push({ tags: [], keywords: [], preferred_families: [], complexity: null });
+  custom();
+  dirty();
+  $("custom").lastElementChild.querySelector("input").focus();
+};
+
+function edit(rules) {
+  savedRules = rules;
+  draft = structuredClone(rules);
+  bindings(); access(); profiles(); custom();
+  sliders("reserves", draft.reserve_floor_pct, true);
+  sliders("weights", draft.weights, false);
+  sliders("thresholds", draft.handoff_threshold_pct, true);
+  $("folder").value = draft.handoff_dir;
+  setMinutes(draft.cooldown_minutes_on_limit);
+  $("saved").textContent = "Saved rules";
+  $("save").disabled = true;
+  $("discard").disabled = true;
+}
+function dirty() {
+  $("saved").textContent = "Unsaved changes";
+  $("save").disabled = false;
+  $("discard").disabled = false;
+}
+$("editor").oninput = dirty;
+function setMinutes(n) {
+  $("cooldown").max = Math.max(180, n);
+  $("cooldown").value = n;
+  $("minutes").value = n;
+  draft.cooldown_minutes_on_limit = n;
+}
+$("cooldown").oninput = e => setMinutes(e.target.valueAsNumber);
+$("minutes").oninput = e => { if (e.target.validity.valid) setMinutes(e.target.valueAsNumber); };
+$("folder").oninput = e => draft.handoff_dir = e.target.value.trim();
+
+function showGroup(group) {
+  closeAllDropdowns();
+  document.querySelectorAll("[data-group]").forEach(button => {
+    const active = button.dataset.group === group;
+    if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    $(button.dataset.group).hidden = !active;
+  });
+}
+document.querySelectorAll("[data-group]").forEach(b => b.onclick = () => showGroup(b.dataset.group));
+$("editor").addEventListener("invalid", e => {
+  const group = e.target.closest("#limits,#routing,#tags-group");
+  if (group) showGroup(group.id);
+}, true);
+$("excluded").onchange = () => {
+  draft.denied_instances = [...$("excluded").querySelectorAll(":checked")].map(i => i.value);
+  dirty();
+};
+$("discard").onclick = async () => {
+  try { notice(); edit(await api("rules")); } catch (e) { notice(e); }
+};
+$("editor").onsubmit = async e => {
+  e.preventDefault();
+  const patch = {};
+  for (const key of Object.keys(draft)) {
+    if (JSON.stringify(draft[key]) !== JSON.stringify(savedRules[key])) patch[key] = draft[key];
+  }
+  $("editor").inert = true;
+  try {
+    notice();
+    edit(await api("rules", patch));
+    $("saved").textContent = "Changes saved";
+    await refresh();
+  } catch (err) {
+    notice(err);
+  } finally {
+    $("editor").inert = false;
+  }
+};
+
+/* Route tester */
+function renderLockDropdown() {
+  const items = families().map(f => ({ value: f, label: familyLabel(f) }));
+  if (testFamily && !families().includes(testFamily)) testFamily = "";
+  $("lock-wrap").innerHTML = `<label class="field"><span>Family override</span>${dropdownMarkup({
+    id: "lock",
+    items,
+    value: testFamily,
+    empty: "Use saved rules"
+  })}</label>`;
+  wireDropdowns($("lock-wrap"), (_, val) => {
+    testFamily = val;
+    testChoice = { model: null, thought_level: null };
+    testFields();
+    preview();
+  });
+}
+function testLevels() {
+  choices("complexity", levels, l => l === complexity, l => { complexity = l; testLevels(); preview(); });
+}
+function testFields() {
+  const entries = familyEntries(testFamily);
+  $("test-model").innerHTML = targetFields(entries, testChoice, true);
+  wireDropdowns($("test-model"), (key, val) => {
+    testChoice[key] = val.trim() || null;
+    if (key === "model") {
+      testChoice.thought_level = null;
+      testFields();
+      $("test-model").querySelector('[data-field="model"]')?.focus({ preventScroll: true });
+    }
+    queuePreview();
+  });
+}
+$("test-model").addEventListener("input", e => {
+  const input = e.target;
+  if (input.tagName !== "INPUT") return;
+  testChoice[input.dataset.field] = input.value.trim() || null;
+  queuePreview();
+});
+
+async function preview() {
+  clearTimeout(timer);
+  const request = ++sequence;
+  try {
+    const p = await api("preview", {
+      complexity,
+      task_tags: split($("tags").value),
+      prompt_override: { family: testFamily || null, ...testChoice }
+    });
+    if (request !== sequence) return;
+    const winnerName = pickHeading(p);
+    $("result").innerHTML = `
+      <div class="winner-head">
+        <div>
+          <span class="kicker">${title(p.complexity)} · Winner</span>
+          <div class="winner-name">${h(winnerName)}</div>
+          <div class="winner-id">${h(p.providerInstanceId)}</div>
+        </div>
+        <span class="score-badge">${num(p.score)} pts</span>
+      </div>
+      <div class="stack">
+        <h3>Delegate target</h3>
+        <pre>${h(JSON.stringify(p.target, null, 2))}</pre>
+      </div>
+      <div class="stack">
+        <h3>Score breakdown</h3>
+        <div class="breakdown-list">
+          ${Object.entries(p.score_breakdown).map(([key, n]) => `
+            <div class="breakdown-row">
+              <span>${h(labels[key])}</span>
+              <strong class="${n < 0 ? "neg" : n > 0 ? "pos" : ""}">${n > 0 ? "+" : ""}${num(n)}</strong>
+            </div>
+          `).join("")}
+        </div>
+        <small>${h(p.reason)}</small>
+      </div>
+      <div class="stack">
+        <h3>Fallback order</h3>
+        <div class="fallback">
+          ${p.fallback_candidates.map((c, i) => `
+            <div class="fallback-row">
+              <div class="fallback-copy">
+                <span class="fallback-name">${i + 1}. ${h(pickHeading(c))}</span>
+                <span class="fallback-meta">${h(c.providerInstanceId)} · ${h(c.model || "T3 default")}${c.thought_level ? " / " + h(c.thought_level) : ""}</span>
+              </div>
+              <strong class="mono">${num(c.score)} pts</strong>
+            </div>
+          `).join("") || '<small>No other eligible instances.</small>'}
+        </div>
+      </div>`;
+  } catch (e) {
+    if (request === sequence) $("result").innerHTML = `<div class="message">${h(e.message)}</div>`;
+  }
+}
+function queuePreview() {
+  clearTimeout(timer);
+  sequence++;
+  timer = setTimeout(preview, 180);
+}
+$("tags").oninput = queuePreview;
+$("run").onclick = preview;
+$("reset-test").onclick = () => {
+  testFamily = "";
+  testChoice = { model: null, thought_level: null };
+  $("tags").value = "";
+  renderLockDropdown();
+  testFields();
+  preview();
+};
+
+/* Drawer */
+async function diagnostics() {
+  $("check").disabled = true;
+  try { const report = await api("doctor"); $("report").textContent = report.lines.join("\n"); }
+  catch (e) { $("report").textContent = e.message; }
+  finally { $("check").disabled = false; }
+}
+$("check").onclick = diagnostics;
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("snippet").textContent);
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy JSON", 1600);
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($("snippet"));
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    $("copy").textContent = "Select and copy";
+  }
+};
+function showLinks(info, updated) {
+  const entries = Object.entries(info.files);
+  const ready = entries.filter(([, state]) => state !== "missing");
+  const linked = ready.length > 0 && ready.every(([, state]) => state === "linked");
+  const unsafe = ready.some(([, state]) => state === "unsafe");
+  $("guide-path").textContent = info.guide;
+  $("link-list").innerHTML = entries.map(([name, state]) => `<div class="row between"><span class="mono">${h(name)}</span>
+    <span class="badge ${state === "linked" ? "" : state === "unsafe" ? "off" : "warn"}">${h(state === "missing" ? "No file" : title(state))}</span></div>`).join("");
+  const toggle = $("toggle-links");
+  toggle.disabled = unsafe || !ready.length;
+  toggle.textContent = linked ? "Unlink rules" : "Link rules";
+  toggle.dataset.enable = String(!linked);
+  let message = updated ? "Changes saved. Open a new T3 thread." : "";
+  if (!info.current) message = "Run t3-router init to refresh the guide.";
+  if (!ready.length) message = "Create your agent's global file to enable linking. Only existing files are edited.";
+  if (unsafe) message = "Check file links, encoding and marker pairs before editing.";
+  $("link-result").textContent = message;
+}
+async function links(enabled) {
+  const button = $("toggle-links");
+  button.disabled = true;
+  try {
+    const info = await api("links", enabled === undefined ? undefined : { enabled });
+    showLinks(info, enabled !== undefined);
+    if (enabled !== undefined) diagnostics();
+  } catch (e) {
+    $("link-result").textContent = e.message;
+    button.disabled = enabled === undefined;
+  }
+}
+$("toggle-links").onclick = () => links($("toggle-links").dataset.enable === "true");
+$("open-help").onclick = async () => {
+  closeAllDropdowns();
+  const drawer = $("setup");
+  if (drawer.open) return;
+  drawer.showModal();
+  drawer.scrollTop = 0;
+  links();
+  diagnostics();
+  $("copy").disabled = true;
+  try {
+    $("snippet").textContent = JSON.stringify(await api("setup"), null, 2);
+    $("copy").disabled = false;
+  } catch (e) {
+    $("snippet").textContent = e.message;
+  }
+};
+$("close-help").onclick = () => $("setup").close();
+$("setup").onclick = e => {
+  if (e.target === $("setup") && e.clientX < $("setup").getBoundingClientRect().left) $("setup").close();
+};
+$("setup").onclose = () => $("open-help").focus({ preventScroll: true });
+
+/* Navigation */
+async function openTab(next) {
+  closeAllDropdowns();
+  notice();
+  tab = next;
+  tabs.forEach(b => {
+    const active = b.dataset.tab === tab;
+    if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    $(b.dataset.tab).hidden = !active;
+  });
+  try {
+    if (tab === "rules" || tab === "tester") await loadCatalog();
+    if (tab === "rules" && (!draft || $("save").disabled)) {
+      if (!statusData) statusData = await api("status");
+      const latest = await api("rules");
+      if (!draft || $("save").disabled) edit(latest);
+      $("editor-loading").hidden = true;
+      $("editor").hidden = false;
+    }
+    if (tab === "tester") { testLevels(); preview(); }
+  } catch (e) {
+    notice(e);
+  }
+}
+tabs.forEach(b => b.onclick = () => openTab(b.dataset.tab));
+
 refresh();
-setInterval(tick,1000);
-setInterval(()=>{if(!document.hidden)refresh()},15000);
+setInterval(tick, 1000);
+setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 </script>
 </body>
 </html>

@@ -29,8 +29,15 @@ p{overflow-wrap:anywhere}table{table-layout:fixed}code{font-size:13px}
     for level, pick in status.top_picks.items():
         detail = "No eligible route"
         if pick:
+            label = escape(pick.display_name or pick.providerInstanceId)
+            sub_id = (
+                f"<small>{escape(pick.providerInstanceId)}</small>"
+                if pick.display_name and pick.display_name != pick.providerInstanceId
+                else ""
+            )
             detail = (
-                escape(pick.providerInstanceId)
+                label
+                + sub_id
                 + "<small>"
                 + escape(pick.model or "T3 default")
                 + (" / " + escape(pick.thought_level) if pick.thought_level else "")
@@ -50,8 +57,14 @@ p{overflow-wrap:anywhere}table{table-layout:fixed}code{font-size:13px}
             state = f"cooldown {row.cooldown_seconds}s"
         if row.stale:
             state += " (stale)"
+        label = escape(row.display_name or row.providerInstanceId)
+        id_line = (
+            f" · {escape(row.providerInstanceId)}"
+            if row.display_name and row.display_name != row.providerInstanceId
+            else ""
+        )
         parts.append(
-            f"<tr><td>{escape(row.providerInstanceId)}<small>{escape(row.family)}</small></td>"
+            f"<tr><td>{label}<small>{escape(row.family)}{id_line}</small></td>"
             f"<td>{_window(row.five_hour)}</td><td>{_window(row.weekly)}</td>"
             f"<td>{escape(state)}</td></tr>"
         )

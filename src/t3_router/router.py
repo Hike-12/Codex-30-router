@@ -36,6 +36,7 @@ from .storage import locked, write_document
 
 class Candidate(BaseModel):
     providerInstanceId: str
+    display_name: str | None = None
     family: str
     model: str | None
     thought_level: str | None
@@ -66,6 +67,7 @@ Ranked = tuple[tuple[int, int, float, int, str], Candidate]
 
 class Status(Quota):
     providerInstanceId: str
+    display_name: str | None = None
     driver: str
     family: str
     enabled: bool = True
@@ -94,6 +96,7 @@ class QuotaStatus(BaseModel):
 
 class CatalogEntry(BaseModel):
     instance_id: str
+    display_name: str | None = None
     family: str
     models: dict[str, list[str]]
 
@@ -166,6 +169,7 @@ class _Ranking:
 
             row = Status(
                 providerInstanceId=key,
+                display_name=instance.display_name,
                 family=family,
                 driver=instance.driver,
                 **quota.model_dump(),
@@ -192,6 +196,7 @@ class _Ranking:
             bucket = reserve if row.below_reserve else healthy
             candidate = Candidate(
                 providerInstanceId=key,
+                display_name=instance.display_name,
                 family=family,
                 model=model,
                 thought_level=next(iter(target.get("options", {}).values()), None),
@@ -243,7 +248,12 @@ class Router:
 
     def catalog(self) -> list[CatalogEntry]:
         return [
-            CatalogEntry(instance_id=i.id, family=i.family, models=model_catalog(i))
+            CatalogEntry(
+                instance_id=i.id,
+                display_name=i.display_name,
+                family=i.family,
+                models=model_catalog(i),
+            )
             for i in discover(self.paths)
         ]
 
