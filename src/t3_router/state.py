@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .rules import Complexity, InstanceId, Policy, TaskId
+from .rules import Complexity, Family, InstanceId, Policy, TaskId
 from .storage import Document, read_document
 
 Outcome = Literal["ok", "rate_limited", "error"]
@@ -31,8 +31,8 @@ class Run(Document):
     model: str | None
     at: float
     policy: Policy
-    only: list[str] | None
-    excluded: list[str]
+    only: list[Family] | None
+    excluded: list[InstanceId]
 
 
 class Activity(Document):
@@ -75,6 +75,12 @@ class State(Document):
                 result.recent_dispatch_count += 1
                 result.pressure += 1 - (now - event.at) / RECENT_SECONDS
         return result
+
+    def running(self, key: str, task_id: TaskId | None) -> Run | None:
+        if task_id is not None:
+            return self.runs.get(task_id)
+        matches = [run for run in self.runs.values() if run.instance_id == key]
+        return matches[0] if len(matches) == 1 else None
 
     def append(self, event: Event) -> None:
         self.events.append(event)

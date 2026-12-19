@@ -38,7 +38,9 @@ def _edit(raw: bytes, target: str, enabled: bool) -> bytes:
     bom = BOM_UTF8 if raw.startswith(BOM_UTF8) else b""
     data = raw.removeprefix(bom)
     nl = b"\r\n" if b"\r\n" in data else b"\n"
-    pointer = f"When T3 Code routing tools are available, read and follow `{target}`.".encode()
+    pointer = nl.join(
+        (b"When T3 Code routing tools are available, read and follow", f"`{target}`.".encode())
+    )
     block = nl.join((START, pointer, END))
     if START not in data and END not in data:
         if not enabled:

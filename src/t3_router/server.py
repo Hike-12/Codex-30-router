@@ -37,7 +37,7 @@ def build_server(router: Router) -> FastMCP:
     # FastMCP v1 otherwise opens the current project's .env at startup.
     Settings.model_config["env_file"] = None
     instructions = None
-    if (router.paths.router / GUIDE).is_file():
+    if os.environ.get("T3_ROUTER_VERIFY_ONLY") != "1" and (router.paths.router / GUIDE).is_file():
         try:
             links = link_status(router.paths.router)
             if links.current and "linked" in links.files.values():

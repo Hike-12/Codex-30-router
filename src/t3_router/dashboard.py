@@ -41,7 +41,11 @@ p{overflow-wrap:anywhere}table{table-layout:fixed}code{font-size:13px}
         "<table><tr><th>Instance</th><th>5h left</th><th>Week left</th><th>Status</th></tr>"
     )
     for row in status.instances:
-        state = row.blocked_reason or ("reserve" if row.below_reserve else "eligible")
+        state = (
+            row.provider_issue
+            or row.blocked_reason
+            or ("reserve" if row.below_reserve else "eligible")
+        )
         if row.cooldown_seconds:
             state = f"cooldown {row.cooldown_seconds}s"
         if row.stale:

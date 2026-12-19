@@ -42,9 +42,9 @@ Precedence is {rules.prompt_override_note}. Use get_rules for live details.
 
 - In T3 Code, handle trivial one-line questions and obvious tiny edits inline unless delegation is explicitly requested. Use get_dashboard_html directly for a quota view.
 - Classify other tasks as low (routine), medium (implementation) or high (complex diagnosis or architecture). Send short non-sensitive task_tags. Put explicit user choices in prompt_override (family, instance_id, model, thought_level, complexity). Never substitute an unavailable explicit choice.
-- Check orchestrator_capabilities before the first delegation. Match inheritedProviderInstanceId and inheritedModel to the preferred parent. Pass known current_orchestrator details to pick_best_route. Relay parent_warning once.
+- Check orchestrator_capabilities before the first delegation. Recheck after an error or user-requested provider change. Compare inheritedProviderInstanceId and inheritedModel with the preferred parent. Pass known current_orchestrator details to pick_best_route. Relay parent_warning once.
 - Choose a unique short task_id with letters, digits, hyphens or underscores. Call pick_best_route once per child just before launch. Use native delegate_task with the returned target verbatim, including options. Pass the task_id, instance ID, scope, approvals and checkpoint instructions to the child. Follow T3 completion instructions. A timeout alone is not a failure.
-- Once a child exits, call record_dispatch with the task_id, instance, model, effective complexity and ok or error. For a confirmed usage limit use report_rate_limit instead, once. Verify progress before retrying.
+- Once a child exits, call record_dispatch with task_id, instance_id, model, effective complexity and outcome ok or error. For a confirmed usage limit use report_rate_limit instead, once, with the known reset delay. If there is no checkpoint, verify progress and retry only unfinished work on an untried eligible seat.
 - On a checkpoint, read_handoff(task_id). Keep the same task_id and routing inputs, set resume=true, exclude_instances for all attempted seats and pick again. Resume only unfinished work once the previous child has stopped. If blocked, report the reason. Clear the checkpoint with clear_handoff only after verifying completion.
 
 ## Child

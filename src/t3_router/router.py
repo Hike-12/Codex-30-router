@@ -17,6 +17,7 @@ from .rules import (
     LEVELS,
     Complexity,
     Executor,
+    Family,
     InstanceId,
     LockKey,
     Name,
@@ -74,6 +75,7 @@ class Status(Quota):
     score: float
     below_reserve: bool
     blocked_reason: str | None
+    provider_issue: str | None = None
 
     def retry_delay(self) -> int | None:
         if self.blocked_reason not in {"cooldown", "quota exhausted"}:
@@ -173,6 +175,7 @@ class _Ranking:
                 score=round(quota.weighted_score(self.rules.weights, activity.pressure), 6),
                 below_reserve=quota.is_below_reserve(self.rules.reserve_floor_pct),
                 blocked_reason=blocked,
+                provider_issue=instance.problem,
             )
             rows.append(row)
             if blocked or target is None:
@@ -265,8 +268,8 @@ class Router:
         self,
         complexity: Complexity,
         task_tags: Sequence[str] = (),
-        only_families: list[str] | None = None,
-        exclude_instances: Sequence[str] = (),
+        only_families: list[Family] | None = None,
+        exclude_instances: Sequence[InstanceId] = (),
         prompt_override: PromptOverride | None = None,
         current_orchestrator: Orchestrator | None = None,
         task_id: TaskId | None = None,
@@ -288,8 +291,14 @@ class Router:
                 )
             ):
                 best.parent_warning = "Current parent differs from the preferred orchestrator. The thread stays on its current parent."
-            if task_id:
+            if task_id is not None:
                 self._handoffs(ranking.rules).path(task_id)
+                if any(
+                    e.outcome == "reserved" and e.task_id == task_id for e in ranking.state.events
+                ):
+                    raise RouterError(
+                        "This task ID has an active reservation. Use a unique ID for parallel work."
+                    )
                 runs = ranking.state.runs
                 if len(runs) >= 128 and task_id not in runs:
                     del runs[next(iter(runs))]
@@ -299,7 +308,7 @@ class Router:
                     at=ranking.now,
                     policy=policy,
                     only=only_families,
-                    excluded=list(exclude_instances),
+                    excluded=[i.id for i in ranking.instances if i.id in exclude_instances],
                 )
             ranking.state.append(
                 Event(
@@ -363,15 +372,33 @@ class Router:
         ranking = self._ranking()
         rules, state, now = ranking.rules, ranking.state, ranking.now
         path = str(self._handoffs(rules).path(task_id)) if task_id is not None else None
-        run = state.runs.get(task_id) if task_id else None
+        run = state.running(instance_id, task_id)
         if run and run.instance_id != instance_id:
             raise RouterError("Task ID belongs to another instance. Check the original pick.")
         instance = next((i for i in ranking.instances if i.id == instance_id), None)
-        policy = run.policy if run else rules.resolve("medium")
+        recent = next(
+            (
+                event
+                for event in reversed(state.events)
+                if event.instance_id == instance_id
+                and event.outcome == "reserved"
+                and (task_id is None or task_id == event.task_id)
+            ),
+            None,
+        )
+        policy = (
+            run.policy
+            if run
+            else rules.resolve(recent.complexity if recent and recent.complexity else "medium")
+        )
         quota = Quota()
         if instance:
             target = policy_target(instance, rules, policy)
-            model = run.model if run else (target.get("model") if target else None)
+            model = target.get("model") if target else None
+            if run:
+                model = run.model
+            elif recent:
+                model = recent.model
             quota = quota_for(instance, model, now, rules.quota_max_age_minutes)
         cooldown = state.activity(instance_id, now).cooldown_seconds
         low = quota.low_windows(rules.handoff_threshold_pct)

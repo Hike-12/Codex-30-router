@@ -406,12 +406,13 @@ function metric(w,kind,label){
  ${bar}<small>${n===null?"Quota unknown":"Resets in "+clock(w.reset_after_seconds)}</small></div>`;
 }
 function card(r){
- const key=r.providerInstanceId, reason=r.blocked_reason;
+ const key=r.providerInstanceId, reason=r.provider_issue?"provider unavailable":r.blocked_reason;
  const state=reason==="provider unavailable"?"Unavailable":reason?title(reason):r.below_reserve?"Reserve":"Eligible";
  const tone=reason==="provider unavailable"?"off":reason||r.below_reserve?"warn":"";
  return `<article><div class="row between"><div class="identity"><span class="symbol ${h(r.family)}">${icon(r.family)}</span>
  <div><h3>${h(family(r.family))}</h3><span class="mono">${h(key)}</span></div></div>
  <span class="badge pip ${tone}">${h(state)}</span></div>
+ ${r.provider_issue?`<small>${h(r.provider_issue)}</small>`:""}
  ${metric(r.five_hour,"short","5-hour window")}${metric(r.weekly,"week","Weekly window")}
  <div class="foot row between"><span>${r.enabled?"Enabled":"Disabled"}${r.stale?" · Stale cache":""}</span>
  <span><b>${r.recent_dispatch_count}</b> recent · <b>${r.active_reservations}</b> held</span></div>

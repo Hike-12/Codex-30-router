@@ -179,3 +179,34 @@ def test_linked_handoff_folder_is_never_followed(router, paths, tmp_path):
         with pytest.raises(RouterError):
             action("t1")
     assert not list(outside.iterdir())
+
+
+def test_health_without_task_id_follows_latest_reserved_model(router, paths):
+    cache(
+        paths,
+        "a",
+        window("session", 75),
+        window("weekly", 4, id="seven_day_opus"),
+        models=[{"slug": "claude-sonnet"}, {"slug": "claude-opus"}],
+    )
+    pick = router.pick_best_route("high", exclude_instances=["b", "c"])
+    assert pick.model == "claude-opus"
+    assert router.check_run_health("a").status == "wrap_up"
+
+
+def test_parallel_units_require_distinct_ids_and_resume_once_finished(router, paths):
+    cache(paths, "a", window("session", 90))
+    cache(paths, "b", window("session", 80))
+    cache(paths, "c", window("session", 70), driver="codex")
+    router.pick_best_route("medium", task_id="part-1")
+    with pytest.raises(RouterError, match="active reservation"):
+        router.pick_best_route("medium", task_id="part-1")
+    cache(paths, "a", window("weekly", 1))
+    cache(paths, "b", window("weekly", 5))
+    expected = router.check_run_health("a").suggested_fallback
+    assert expected.providerInstanceId == "c"
+    router.record_dispatch("a", "actual", "medium", "ok", task_id="part-1")
+    resumed = router.pick_best_route(
+        "medium", task_id="part-1", exclude_instances=["a"], resume=True
+    )
+    assert resumed.target == expected.target
