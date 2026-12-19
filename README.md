@@ -1,39 +1,83 @@
-# Codex 30 Router
+# t3-router
 
-A planned Python MCP server for choosing a T3 Code delegation target based on the task, available models, and cached quota. T3 Code still launches the delegated task through its native `delegate_task` tool.
+Pick a T3 Code provider, model, and reasoning level for each delegated task. With otherwise equal quotas, a seat with 60% left beats one with 40%. Weekly headroom, upcoming resets, and recent work also affect the choice.
 
-## Installation status
+## Install
 
-The router is in pre-implementation. You can prepare T3 Code and clone this repository now. The router install commands below are planned for when the Python package is available.
+In [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md), enable and sign in to the provider instances you can use under **Settings > Providers**. Run the installer on the machine that runs your T3 agents. [uv](https://docs.astral.sh/uv/getting-started/installation/) handles Python and the isolated environment. Skip the first command if you have uv.
 
-### Prepare on Windows or macOS
+### macOS
 
-1. [Install T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md). Enable and sign in to the providers you want to use under **Settings → Providers**.
-2. Install either [uv](https://docs.astral.sh/uv/getting-started/installation/) or [pipx](https://pipx.pypa.io/stable/). Confirm that `uvx --version` or `pipx --version` runs in a new terminal.
-3. Clone the repository:
-
-   ```sh
-   git clone https://github.com/Hike-12/Codex-30-router.git
-   cd Codex-30-router
-   ```
-
-### Planned install from a checkout
-
-Once the checkout contains `pyproject.toml` and the router package, run either command from the repository root:
+In Terminal with [Homebrew](https://brew.sh/) installed, run
 
 ```sh
-uvx --from . codex-30-router --help
+brew install uv
+uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+export PATH="$(uv tool dir --bin):$PATH"
+t3-router init
+t3-router status
 ```
+
+### Windows
+
+In PowerShell, install uv if needed, then reopen PowerShell.
+
+```powershell
+winget install --id astral-sh.uv --exact
+```
+
+```powershell
+uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+$env:Path = "$(uv tool dir --bin);$env:Path"
+t3-router init
+t3-router status
+```
+
+If a future terminal cannot find `t3-router`, run `uv tool update-shell` and reopen it.
+
+### Connect to T3 Code
+
+1. `init` discovers providers, checks all six tools over stdio, creates missing rules, and prints JSON. Use `init --dry-run` to skip file creation.
+2. Add **t3-router** as a local MCP server under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md). Use the printed JSON, or enter its absolute command, `serve` argument, and environment variables in the corresponding fields.
+3. Start a new parent thread and paste the [orchestrator prompt](ORCHESTRATOR_PROMPT.md). The parent calls `pick_best_route` and passes the returned `target` to T3's native `delegate_task`. T3 handles logins and dispatch. Supported reasoning levels go in the provider's own `target.options`.
+
+## Check or customize a route
 
 ```sh
-pipx install .
-codex-30-router --help
+t3-router status
+t3-router pick --complexity high --only-family claude --tag architecture
 ```
 
-The uvx command runs the package in an isolated environment. The pipx command installs an executable you can reuse from any directory.
+`status` and `get_quota_status` preview all three levels without reserving. The table uses the medium profile for model-specific quotas. Each pick reserves a seat for 120 seconds, including CLI picks. The parent calls `record_dispatch` on completion or `report_rate_limit` for a known limit. A fresh pick can then reserve a fallback. A running child stays on its original provider.
 
-### Planned T3 Code setup
+Edit `~/.t3-router/rules.json` or use `get_rules` and `update_rules`. Changes apply on the next call. Nested objects merge and lists replace. This example patch restricts all picks to Claude and changes complexity for two tags.
 
-After installation, open **Settings → Tools** and add a local MCP server on the environment that runs your agents. For a pipx installation, use `codex-30-router` as the command. For uvx, use `uvx` as the command, with `--from`, the absolute path to your checkout, and `codex-30-router` as three separate arguments. If the T3 Code process cannot find the executable on PATH, use the executable's absolute path. Start a new agent session to pick up the server. [T3 Code MCP server setup](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md)
+```json
+{
+  "allowed_families": ["claude"],
+  "reserve_floor_pct": {"five_hour": 10, "weekly": 5},
+  "complexity_profiles": {"high": {"claude": {"model": "auto", "thought_level": "high"}}},
+  "custom_rules": [
+    {"tags": ["architecture"], "complexity": "high"},
+    {"tags": ["quick-edit"], "complexity": "low"}
+  ]
+}
+```
 
-The planned defaults read T3 Code's `.t3/userdata/settings.json` and `.t3/caches/` under the home directory of the account running the MCP server. For a remote T3 environment, install the router on that machine so it can see the correct settings and caches.
+- Set `allowed_families` to `[]` to allow every family. Instance and family deny lists win. The first matching custom rule can also set `preferred_families`. Tags match exactly and keywords match substrings of tags, ignoring case.
+- `auto` uses T3's cached catalog. You can pin a model ID per family and complexity. Missing catalog or reasoning metadata leaves the corresponding field to T3's defaults.
+- Default weights give 60% to five-hour remaining, 30% to weekly remaining, and 10% to healthy quota resetting soon. Recent dispatches cost up to 8 points each, fading over 30 minutes. Picks spread across unreserved instances first. Below-reserve seats are a last resort. Known exhaustion, unavailable providers, and active cooldowns block routing.
+- Missing or expired windows and snapshots older than 30 minutes show as `unknown` and add no quota points. Dispatch history and round-robin ties still work. A provider reset delay overrides the default 30-minute cooldown. Cached usage can lag, so a pick cannot guarantee that a long task will finish within quota.
+
+## Local data and development
+
+The router reads provider metadata and usage windows from `~/.t3/userdata/settings.json` and `~/.t3/caches/<instanceId>.json`. It also checks Windows AppData and macOS Application Support. Set `T3_HOME` to the T3 data directory before `init` for a custom location. It never opens provider credential files or calls provider APIs. Rules and a bounded, locked `state.json` live under `~/.t3-router` (override with `T3_ROUTER_HOME`).
+
+From a checkout with Python 3.11+, use `pipx install .` for a persistent install or `uvx --from . t3-router status` for a preview. For development, run these commands in a virtual environment.
+
+```sh
+python -m pip install -e ".[dev]"
+python -m pytest
+python -m mypy
+python -m ruff check src tests
+```
