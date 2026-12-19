@@ -4,14 +4,15 @@ Pick a T3 Code provider, model, and reasoning level for each delegated task. Wit
 
 ## Install
 
-In [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md), enable and sign in to the provider instances you can use under **Settings > Providers**. Run the installer on the machine that runs your T3 agents. [uv](https://docs.astral.sh/uv/getting-started/installation/) handles Python and the isolated environment. Skip the first command if you have uv.
+In [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/install.md), open **Settings > Providers** and set up each authorized instance. Five Claude seats need five configured instances, each with its own [Claude config directory](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-claude.md). T3 also supports [separate Codex homes](https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-codex.md). Check that T3 shows the usage windows you expect.
+
+Run the installer on the machine that runs your T3 agents. [uv](https://docs.astral.sh/uv/getting-started/installation/) handles Python and the isolated environment.
 
 ### macOS
 
-In Terminal with [Homebrew](https://brew.sh/) installed, run
+If needed, install uv with `brew install uv` or use the [standalone installer](https://docs.astral.sh/uv/getting-started/installation/#standalone-installer). Run these commands in Terminal.
 
 ```sh
-brew install uv
 uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
 export PATH="$(uv tool dir --bin):$PATH"
 t3-router init
@@ -38,7 +39,7 @@ If a future terminal cannot find `t3-router`, run `uv tool update-shell` and reo
 ### Connect to T3 Code
 
 1. `init` discovers providers, checks all six tools over stdio, creates missing rules, and prints JSON. Use `init --dry-run` to skip file creation.
-2. Add **t3-router** as a local MCP server under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md). Use the printed JSON, or enter its absolute command, `serve` argument, and environment variables in the corresponding fields.
+2. Add **t3-router** as a local MCP server under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md). Enter the absolute command, `serve` argument, and environment variables from the printed JSON. If editing T3 settings directly, merge the entry under `mcpServers` and keep existing servers.
 3. Start a new parent thread and paste the [orchestrator prompt](ORCHESTRATOR_PROMPT.md). The parent calls `pick_best_route` and passes the returned `target` to T3's native `delegate_task`. T3 handles logins and dispatch. Supported reasoning levels go in the provider's own `target.options`.
 
 ## Check or customize a route
@@ -68,6 +69,8 @@ Edit `~/.t3-router/rules.json` or use `get_rules` and `update_rules`. Changes ap
 - `auto` uses T3's cached catalog. You can pin a model ID per family and complexity. Missing catalog or reasoning metadata leaves the corresponding field to T3's defaults.
 - Default weights give 60% to five-hour remaining, 30% to weekly remaining, and 10% to healthy quota resetting soon. Recent dispatches cost up to 8 points each, fading over 30 minutes. Picks spread across unreserved instances first. Below-reserve seats are a last resort. Known exhaustion, unavailable providers, and active cooldowns block routing.
 - Missing or expired windows and snapshots older than 30 minutes show as `unknown` and add no quota points. Dispatch history and round-robin ties still work. A provider reset delay overrides the default 30-minute cooldown. Cached usage can lag, so a pick cannot guarantee that a long task will finish within quota.
+
+If `status` shows **provider unavailable**, use **Set up** or check the installation and sign-in for that instance in T3. Refresh provider status in T3 and run `t3-router status` again.
 
 ## Local data and development
 
