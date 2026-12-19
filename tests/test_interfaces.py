@@ -12,6 +12,7 @@ from mcp.client.stdio import stdio_client
 
 from t3_router.cli import _status, main
 from t3_router.dashboard import dashboard_html
+from t3_router.discovery import Paths
 from t3_router.router import Router
 from t3_router.server import build_server, launch_parameters
 
@@ -97,6 +98,37 @@ def test_init_and_status(paths, capsys):
     assert not (paths.router / "state.json").exists()
     assert main(["pick", "--complexity", "high", "--only-family", "other"]) == 1
     assert "No eligible" in capsys.readouterr().err
+
+
+def test_list_prints_command_help_without_discovering_t3(monkeypatch, capsys):
+    def unexpected_discovery():
+        raise AssertionError("Listing help should not inspect T3 settings.")
+
+    monkeypatch.setattr(Paths, "discover", unexpected_discovery)
+    assert main(["list"]) == 0
+    output = capsys.readouterr().out
+    sections = {section.split()[1]: section for section in output.split("\n\nusage: ")[1:]}
+    assert set(sections) == {
+        "list",
+        "init",
+        "install",
+        "uninstall-rules",
+        "update",
+        "status",
+        "ui",
+        "doctor",
+        "pick",
+        "serve",
+    }
+    assert "Verify MCP and register it in T3 Code" in sections["install"]
+    assert all(
+        flag in sections["install"] for flag in ("--dry-run", "--yes", "-y", "--no-rules-link")
+    )
+    assert all(flag in sections["ui"] for flag in ("--port", "--no-open"))
+    assert "--complexity {low,medium,high}" in sections["pick"]
+    assert "--thought-level" in sections["pick"]
+    assert "--capabilities-stdin" in sections["doctor"]
+    assert all("--help" in section for section in sections.values())
 
 
 def test_parallel_cli_processes(paths):

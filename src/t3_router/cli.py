@@ -116,45 +116,55 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="t3-router", description="Select T3 Code delegation targets."
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
-    init = subcommands.add_parser(
-        "init", help="Discover providers, verify MCP, and print setup JSON"
-    )
+
+    def command(name: str, description: str) -> argparse.ArgumentParser:
+        return subcommands.add_parser(name, help=description, description=description)
+
+    command("list", "List every command and its flags")
+    init = command("init", "Discover providers, verify MCP, and print setup JSON")
     init.add_argument("--dry-run", action="store_true", help="Verify without writing router files")
-    setup = subcommands.add_parser("install", help="Verify MCP and register it in T3 Code")
+    setup = command("install", "Verify MCP and register it in T3 Code")
     setup.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     setup.add_argument("--yes", "-y", action="store_true", help="Skip confirmation")
     setup.add_argument(
         "--no-rules-link", action="store_true", help="Leave global agent instructions untouched"
     )
-    subcommands.add_parser("uninstall-rules", help="Remove just the managed global instructions")
-    subcommands.add_parser(
-        "update", help="Update with uv or pipx, or identify an editable checkout"
-    )
-    subcommands.add_parser("status", help="Show quota and preview all three complexity levels")
-    ui = subcommands.add_parser("ui", help="Open the local routing control panel")
+    command("uninstall-rules", "Remove the managed pointers from global agent files")
+    command("update", "Update the router or show instructions for your installation")
+    command("status", "Show quota and preview all three complexity levels")
+    ui = command("ui", "Open the local routing control panel")
     ui.add_argument("--port", type=int, default=0, help="Loopback port (default: auto)")
     ui.add_argument(
         "--no-open", action="store_true", help="Print the URL without opening a browser"
     )
-    check = subcommands.add_parser("doctor", help="Check provider health without changing state")
+    check = command("doctor", "Check provider health and router setup without changing state")
     check.add_argument(
         "--capabilities-stdin",
         action="store_true",
         help="Compare against the JSON result of T3 orchestrator_capabilities on stdin",
     )
-    pick = subcommands.add_parser("pick", help="Reserve a route and print JSON")
-    pick.add_argument("--complexity", choices=LEVELS, required=True)
+    pick = command("pick", "Reserve a route and print JSON")
+    pick.add_argument(
+        "--complexity", choices=LEVELS, required=True, help="Task complexity (required)"
+    )
     pick.add_argument("--tag", action="append", default=[], help="Task tag, repeatable")
     pick.add_argument(
         "--only-family", action="append", help="Restrict eligible families, repeatable"
     )
-    pick.add_argument("--exclude-instance", action="append", default=[], help="Skip an instance")
+    pick.add_argument(
+        "--exclude-instance", action="append", default=[], help="Skip an instance, repeatable"
+    )
     pick.add_argument("--family", help="Explicit family override for this pick")
     pick.add_argument("--instance", help="Explicit provider instance ID")
     pick.add_argument("--model", help="Explicit model slug")
     pick.add_argument("--thought-level", help="Required reasoning choice for this pick")
-    subcommands.add_parser("serve", help="Start FastMCP on stdin/stdout")
+    command("serve", "Start the MCP server on stdin/stdout")
     args = parser.parse_args(argv)
+    if args.command == "list":
+        print("T3 Router command reference\n")
+        print("\n\n".join(item.format_help().rstrip() for item in subcommands.choices.values()))
+        return 0
+
     try:
         if args.command == "update":
             from .update import update

@@ -86,6 +86,10 @@ uv tool install --force --reinstall --python 3.13 git+https://github.com/Hike-12
 t3-router install
 ```
 
+### Terminal command reference
+
+Run `t3-router list` to see all commands with their descriptions, flags and accepted values. Use `t3-router <command> --help` for a single command.
+
 ### Local control panel
 
 `t3-router ui` opens your browser on a free port at `127.0.0.1`. Use `t3-router ui --no-open` to print the URL only, or add `--port 8765` to choose a port. Use the exact printed address. Keep the terminal running and press Ctrl+C to stop. The page includes a temporary API token, so keep the page source private.
