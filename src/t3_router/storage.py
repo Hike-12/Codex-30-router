@@ -71,12 +71,16 @@ def _replace(temporary: Path, path: Path) -> None:
 
 
 def write_document(path: Path, document: Document) -> None:
+    write_bytes(path, document.model_dump_json(indent=2).encode("utf-8") + b"\n")
+
+
+def write_bytes(path: Path, data: bytes) -> None:
     # Windows requires closing the temporary file before replacing the destination.
     temporary: Path | None = None
     try:
         with NamedTemporaryFile(dir=path.parent, prefix=".router-", delete=False) as stream:
             temporary = Path(stream.name)
-            stream.write(document.model_dump_json(indent=2).encode("utf-8") + b"\n")
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         _replace(temporary, path)

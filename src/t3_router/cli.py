@@ -1,14 +1,13 @@
 """Command-line entry point. Only the MCP transport writes to stdout in serve mode."""
 
 import argparse
-import asyncio
 import json
 import shutil
 import sys
 from collections.abc import Sequence
 
 from . import RouterError
-from .discovery import Paths, discover
+from .discovery import Paths
 from .quota import Allowance
 from .router import QuotaStatus, Router
 from .rules import LEVELS
@@ -110,23 +109,6 @@ def _status(status: QuotaStatus) -> None:
         print(f"  {level:<7} {detail}".rstrip())
 
 
-def _init(router: Router, dry_run: bool) -> None:
-    from .server import TOOLS, launch_parameters, mcp_config, verify_server
-
-    instances = discover(router.paths)
-    router.get_rules()
-    params = launch_parameters(router)
-    asyncio.run(verify_server(params))
-    if not dry_run:
-        router.update_rules({})
-    print(
-        f"Found {len(instances)} enabled T3 instances. Verified {len(TOOLS)} MCP tools over stdio."
-    )
-    print(f"Rules{' (dry run)' if dry_run else ''}  {router.paths.router / 'rules.json'}")
-    print("Add this server under Settings > Tools in T3 Code, then start a new session.")
-    print(json.dumps(mcp_config(router), indent=2))
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="t3-router", description="Select T3 Code delegation targets."
@@ -136,6 +118,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "init", help="Discover providers, verify MCP, and print setup JSON"
     )
     init.add_argument("--dry-run", action="store_true", help="Verify without writing router files")
+    setup = subcommands.add_parser("install", help="Verify MCP and register it in T3 Code")
+    setup.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    setup.add_argument("--yes", "-y", action="store_true", help="Skip confirmation")
     subcommands.add_parser("status", help="Show quota and preview all three complexity levels")
     ui = subcommands.add_parser("ui", help="Open the local routing control panel")
     ui.add_argument("--port", type=int, default=0, help="Loopback port (default: auto)")
@@ -164,7 +149,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             build_server(router).run(transport="stdio")
         elif args.command == "init":
-            _init(router, args.dry_run)
+            from .install import initialize
+            from .server import mcp_config
+
+            initialize(router, args.dry_run)
+            print("Add this server under Settings > Tools in T3 Code, then start a new thread.")
+            print(json.dumps(mcp_config(router), indent=2))
+        elif args.command == "install":
+            from .install import install
+
+            install(router, args.dry_run, args.yes)
         elif args.command == "status":
             _status(router.get_quota_status())
         elif args.command == "ui":

@@ -49,7 +49,7 @@ def build_server(router: Router) -> FastMCP:
     return server
 
 
-def mcp_config(router: Router) -> dict[str, object]:
+def mcp_config(router: Router) -> dict[str, dict[str, object]]:
     params = launch_parameters(router)
     config = params.model_dump(include={"command", "args", "env"}, exclude_none=True)
     return {"mcpServers": {"t3-router": config}}

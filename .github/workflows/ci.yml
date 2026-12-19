@@ -23,9 +23,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install . pytest
       - run: python -m pytest -q
-      - name: Check init, doctor and the installed loopback UI in isolated homes
+      - name: Check install, init, doctor and the installed loopback UI in isolated homes
         shell: python
         run: |
+          import json
           import os
           import subprocess
           import sys
@@ -42,8 +43,15 @@ jobs:
                   '{"providerInstances":{"demo":{"driver":"codex","enabled":true}}}',
                   encoding="utf-8",
               )
-              subprocess.run(["t3-router", "init"], check=True, cwd=temp)
+              settings = home / "userdata" / "settings.json"
+              original = settings.read_bytes()
+              subprocess.run(["t3-router", "install", "--dry-run"], check=True, cwd=temp)
+              assert settings.read_bytes() == original and not router.exists()
+              subprocess.run(["t3-router", "install", "--yes"], check=True, cwd=temp)
+              assert "t3-router" in json.loads(settings.read_bytes())["mcpServers"]
+              assert next(settings.parent.glob("settings.json.bak-*")).read_bytes() == original
               assert (router / "rules.json").is_file()
+              subprocess.run(["t3-router", "init"], check=True, cwd=temp)
               subprocess.run(["t3-router", "doctor"], check=True, cwd=temp)
               with subprocess.Popen(
                   [sys.executable, "-m", "t3_router", "ui", "--no-open"], cwd=temp,
