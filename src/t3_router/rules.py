@@ -158,7 +158,7 @@ class Rules(Document):
             instance_id not in self.denied_instances
             and (not self.allowed_instances or instance_id in self.allowed_instances)
             and (
-                bool(override and override.family)
+                bool(override and (override.family or override.model not in (None, "auto")))
                 or (
                     family not in self.denied_families
                     and (not self.allowed_families or family in self.allowed_families)

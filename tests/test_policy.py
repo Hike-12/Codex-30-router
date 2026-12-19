@@ -140,3 +140,24 @@ def test_new_preferences_validate_without_saving(paths, patch):
     with pytest.raises(RouterError):
         router.update_rules(patch)
     assert router.get_rules() == Rules()
+
+
+def test_requested_model_overrides_family_filters_without_bypassing_instance_exclusions(router):
+    router.update_rules({"allowed_families": ["claude"], "denied_families": ["codex"]})
+    prompt = PromptOverride(model="gpt")
+    assert router.preview_route("medium").family == "claude"
+    assert (
+        router.preview_route("medium", prompt_override=PromptOverride(model="auto")).family
+        == "claude"
+    )
+    pick = router.preview_route("medium", prompt_override=prompt)
+    assert pick.providerInstanceId == "c" and pick.model == "gpt"
+    router.update_rules({"denied_instances": ["c"]})
+    with pytest.raises(RouterError, match="No eligible"):
+        router.preview_route("medium", prompt_override=prompt)
+    assert (
+        router.preview_route(
+            "medium", prompt_override=PromptOverride(instance_id="c", model="gpt")
+        ).family
+        == "codex"
+    )
