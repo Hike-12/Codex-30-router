@@ -1,12 +1,14 @@
 """Read-only provider diagnostics. Never echo upstream messages or configuration."""
 
 import sys
+from pathlib import Path
 from typing import TextIO
 
 import msgspec
+from pydantic import BaseModel
 
 from . import RouterError
-from .discovery import SLUG, Instance, discover
+from .discovery import SLUG, Instance, discover, installation
 from .models import Target, select_target
 from .profiles import shared_profiles
 from .quota import quota_for, timestamp
@@ -69,7 +71,7 @@ def _read_capabilities(stream: TextIO) -> dict[str, _Provider]:
 
 def _quota_warning(instance: Instance, rules: Rules, now: float) -> str | None:
     if instance.quota_issue:
-        return instance.quota_issue
+        return instance.quota_issue + ". Check Usage access and refresh Settings > Providers in T3."
     checked = timestamp(instance.checked_at)
     if checked is None or checked > now + 60:
         return "missing, invalid or future quota timestamp. Check the clock and refresh T3."
@@ -81,28 +83,52 @@ def _quota_warning(instance: Instance, rules: Rules, now: float) -> str | None:
     if quota.stale:
         return f"stale quota ({int((now - checked) / 60)}m old). Refresh usage in T3."
     if quota.exhausted:
-        return "medium profile quota exhausted"
+        return "medium profile quota exhausted. Wait for reset or select another model."
     if quota.five_hour.remaining_pct is None and quota.weekly.remaining_pct is None:
-        return "no current 5h or weekly quota for the medium profile"
+        return "no current 5h or weekly quota for the medium profile. Refresh usage in T3."
     return None
 
 
-def doctor(router: Router, *, capabilities_stdin: bool = False) -> int:
+class Report(BaseModel):
+    lines: list[str]
+    errors: int
+    warnings: int
+
+
+def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
     live = _read_capabilities(sys.stdin) if capabilities_stdin else None
     instances = discover(router.paths)
     rules = router.get_rules()
     now = router.clock()
     state = State.load(router.paths.router, now)
+    registration, disabled = installation(router.paths)
+    launcher = Path(sys.executable).with_name(
+        "t3-router.exe" if sys.platform == "win32" else "t3-router"
+    )
+    lines = [
+        f"Python {sys.version.split()[0]}   {sys.executable}",
+        f"t3-router   {launcher if launcher.is_file() else Path(__file__).parent}",
+        f"T3_HOME   {router.paths.t3}",
+    ]
     errors = warnings = 0
-    print(f"T3 router doctor   {len(instances)} enabled instances")
+    if registration == "registered":
+        lines.append("OK     mcpServers.t3-router registered")
+    else:
+        lines.append(
+            f"WARN   mcpServers.t3-router {registration}. Run t3-router init, merge the entry into {router.paths.settings}, then start a new thread."
+        )
+        warnings += 1
+    for key in disabled:
+        lines.append(f"INFO   {key}  disabled. Enable it in T3 Settings > Providers if needed.")
+    lines.append(f"T3 router doctor   {len(instances)} enabled instances")
     if live is None:
-        print(
+        lines.append(
             "Live check skipped. Pipe orchestrator_capabilities JSON to doctor --capabilities-stdin."
         )
     else:
-        print(f"Comparing against orchestrator_capabilities ({len(live)} providers).")
+        lines.append(f"Comparing against orchestrator_capabilities ({len(live)} providers).")
     if not instances:
-        print("ERROR  No enabled instances. Check T3 Settings > Providers and T3_HOME.")
+        lines.append("ERROR  No enabled instances. Check T3 Settings > Providers and T3_HOME.")
         errors += 1
     for instance in instances:
         key = instance.id
@@ -116,7 +142,9 @@ def doctor(router: Router, *, capabilities_stdin: bool = False) -> int:
             elif remote.can_run_child_task and instance.problem:
                 problems.append("T3 reports this instance runnable. Refresh the local cache.")
             elif not remote.can_run_child_task and not instance.problem:
-                problems.append("T3 cannot launch a child on this instance")
+                problems.append(
+                    "T3 cannot launch a child on this instance. Check project permissions."
+                )
         if not problems and rules.allows(key, instance.family):
             for level in LEVELS:
                 profile = rules.complexity_profiles.for_task(level, instance.family)
@@ -126,23 +154,36 @@ def doctor(router: Router, *, capabilities_stdin: bool = False) -> int:
                 elif remote and (reason := remote.mismatch(target)):
                     problems.append(f"{level} {reason}")
         if problems:
-            print(f"ERROR  {key}  " + " | ".join(problems))
+            if any("model" in p or "option" in p for p in problems):
+                problems.append("Review complexity_profiles in rules.json against T3 models.")
+            lines.append(f"ERROR  {key}  " + " | ".join(problems))
             errors += 1
         message = _quota_warning(instance, rules, now)
         if message:
-            print(f"WARN   {key}  {message}")
+            lines.append(f"WARN   {key}  {message}")
             warnings += 1
         if not problems and not message:
-            print(f"OK     {key}")
+            lines.append(f"OK     {key}")
         cooldown = state.activity(key, now).cooldown_seconds
         if cooldown:
-            print(f"INFO   {key}  cooldown for {cooldown}s")
+            lines.append(
+                f"INFO   {key}  cooldown for {cooldown}s. Wait for reset or clear it in t3-router ui."
+            )
     for key, provider in (live or {}).items():
         if provider.can_run_child_task:
-            print(f"WARN   {key}  runnable in T3 but missing locally. Check T3_HOME.")
+            lines.append(f"WARN   {key}  runnable in T3 but missing locally. Check T3_HOME.")
             warnings += 1
     for group in shared_profiles(router.paths, instances):
-        print(f"WARN   {', '.join(group)}  possible shared limit. Check profile directories in T3.")
+        lines.append(
+            f"WARN   {', '.join(group)}  possible shared limit. Use distinct profile or state directories in T3 Settings > Providers."
+        )
         warnings += 1
-    print(f"{errors} errors, {warnings} warnings")
-    return int(errors > 0)
+    return Report(lines=lines, errors=errors, warnings=warnings)
+
+
+def doctor(router: Router, *, capabilities_stdin: bool = False) -> int:
+    report = diagnose(router, capabilities_stdin=capabilities_stdin)
+    for line in report.lines:
+        print(line)
+    print(f"{report.errors} errors, {report.warnings} warnings")
+    return int(report.errors > 0)

@@ -37,14 +37,17 @@ class Quota(BaseModel):
             long is not None and long < reserve.weekly
         )
 
-    def weighted_score(self, weights: Weights, pressure: float) -> float:
+    def breakdown(self, weights: Weights, pressure: float) -> dict[str, float]:
         urgency = (self.five_hour.urgency(FIVE_HOURS) + self.weekly.urgency(WEEK)) / 2
-        return (
-            weights.five_hour * (self.five_hour.remaining_pct or 0)
-            + weights.weekly * (self.weekly.remaining_pct or 0)
-            + weights.reset_urgency * urgency
-            - weights.recent_dispatch_penalty * pressure
-        )
+        return {
+            "five_hour": weights.five_hour * (self.five_hour.remaining_pct or 0),
+            "weekly": weights.weekly * (self.weekly.remaining_pct or 0),
+            "reset_urgency": weights.reset_urgency * urgency,
+            "recent_dispatch_penalty": -weights.recent_dispatch_penalty * pressure,
+        }
+
+    def weighted_score(self, weights: Weights, pressure: float) -> float:
+        return sum(self.breakdown(weights, pressure).values())
 
 
 def timestamp(value: str | None) -> float | None:

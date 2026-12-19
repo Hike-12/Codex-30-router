@@ -24,6 +24,7 @@ class Candidate(BaseModel):
     target: Target
     score: float
     reason: str
+    score_breakdown: dict[str, float]
 
 
 class Pick(Candidate):
@@ -152,6 +153,7 @@ class _Ranking:
                 thought_level=next(iter(target.get("options", {}).values()), None),
                 target=target,
                 score=row.score,
+                score_breakdown=quota.breakdown(self.rules.weights, activity.pressure),
                 reason=_reason(row, target, preferred),
             )
             bucket.append((priority, candidate))
@@ -159,6 +161,27 @@ class _Ranking:
         ranked = healthy or reserve
         ranked.sort(key=lambda item: item[0])
         return rows, [candidate for _, candidate in ranked]
+
+    def route(
+        self,
+        complexity: Complexity,
+        task_tags: Sequence[str],
+        only_families: list[str] | None,
+        exclude_instances: Sequence[str],
+    ) -> Pick:
+        only = None if only_families is None else {family_name(f) for f in only_families}
+        level, preferred = self.rules.match(complexity, task_tags)
+        rows, candidates = self.evaluate(level, preferred, only, exclude_instances)
+        if not candidates:
+            waits = [delay for row in rows if (delay := row.retry_delay()) is not None]
+            reason = (
+                f"Earliest known retry after cooldown or quota reset in {min(waits)}s."
+                if waits
+                else ("Check T3 providers, allowed families, model preferences, and quota status.")
+            )
+            raise RouterError(f"No eligible T3 instance. {reason}")
+        best = candidates[0]
+        return Pick(**best.model_dump(), complexity=level, fallback_candidates=candidates[1:])
 
 
 @dataclass
@@ -192,33 +215,37 @@ class Router:
         exclude_instances: Sequence[str] = (),
     ) -> Pick:
         """Reserve the best instance. Pass the returned target to T3 delegate_task verbatim."""
-        only = None if only_families is None else {family_name(f) for f in only_families}
         with locked(self.paths.router):
             ranking = self._ranking()
-            level, preferred = ranking.rules.match(complexity, task_tags)
-            rows, candidates = ranking.evaluate(level, preferred, only, exclude_instances)
-            if not candidates:
-                waits = [delay for row in rows if (delay := row.retry_delay()) is not None]
-                reason = (
-                    f"Earliest known retry after cooldown or quota reset in {min(waits)}s."
-                    if waits
-                    else (
-                        "Check T3 providers, allowed families, model preferences, and quota status."
-                    )
-                )
-                raise RouterError(f"No eligible T3 instance. {reason}")
-            best = candidates[0]
+            best = ranking.route(complexity, task_tags, only_families, exclude_instances)
             ranking.state.append(
                 Event(
                     instance_id=best.providerInstanceId,
                     at=ranking.now,
-                    complexity=level,
+                    complexity=best.complexity,
                     model=best.model,
                     outcome="reserved",
                 )
             )
             write_document(self.paths.router / "state.json", ranking.state)
-            return Pick(**best.model_dump(), complexity=level, fallback_candidates=candidates[1:])
+            return best
+
+    def preview_route(
+        self,
+        complexity: Complexity,
+        task_tags: Sequence[str] = (),
+        only_families: list[str] | None = None,
+        exclude_instances: Sequence[str] = (),
+    ) -> Pick:
+        return self._ranking().route(complexity, task_tags, only_families, exclude_instances)
+
+    def clear_cooldown(self, instance_id: InstanceId) -> None:
+        with locked(self.paths.router):
+            state = State.load(self.paths.router, self.clock())
+            if instance_id not in state.cooldowns:
+                raise RouterError("No active cooldown for this instance. Refresh the pool.")
+            del state.cooldowns[instance_id]
+            write_document(self.paths.router / "state.json", state)
 
     def _report(
         self,

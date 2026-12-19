@@ -36,6 +36,24 @@ def test_earlier_reset_wins_with_equal_headroom(router, paths):
     assert router.pick_best_route("medium").providerInstanceId == "b"
 
 
+def test_preview_matches_dispatch_and_does_not_reserve(router, paths):
+    settings(paths, a="claudeAgent", b="claudeAgent", c="codex")
+    cache(paths, "a", window("session", 70), window("weekly", 60))
+    assert router.preview_route("medium").providerInstanceId == "a"
+    assert not paths.router.exists()
+    router.update_rules({"custom_rules": [{"tags": ["audit"], "complexity": "high"}]})
+    router.record_dispatch("a", "example", "medium", "ok")
+    state = paths.router / "state.json"
+    before = state.read_bytes()
+    choice = router.preview_route("low", ["audit"], ["claude"])
+    assert choice.complexity == "high"
+    assert sum(choice.score_breakdown.values()) == pytest.approx(choice.score)
+    assert choice.score_breakdown["recent_dispatch_penalty"] == -8
+    assert [p.providerInstanceId for p in choice.fallback_candidates] == ["b"]
+    assert state.read_bytes() == before
+    assert router.pick_best_route("low", ["audit"], ["claude"]) == choice
+
+
 @pytest.mark.parametrize(
     "flags",
     [

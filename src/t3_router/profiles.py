@@ -20,6 +20,9 @@ class _Config(msgspec.Struct, rename="camel"):
     home_path: str = ""
     config_dir: str = ""
     profile_directory: str = ""
+    state_dir: str = ""
+    state_directory: str = ""
+    data_dir: str = ""
     setup_mode: str = ""
 
 
@@ -39,12 +42,10 @@ class _Directory(msgspec.Struct):
     value: str
 
 
-def _hint(raw: msgspec.Raw, family: str) -> str | None:
-    entry = msgspec.json.decode(raw, type=_Profile)
+def _hint(entry: _Profile, family: str) -> str | None:
     config = entry.config
-    for path in (config.home_path, config.config_dir, config.profile_directory):
-        if path.strip():
-            return path.strip()
+    if any((config.home_path, config.config_dir, config.profile_directory)):
+        return None
     for item in entry.environment:
         variable = msgspec.json.decode(item, type=_Variable)
         if variable.name != _PATH_KEYS[family]:
@@ -63,19 +64,37 @@ def shared_profiles(paths: Paths, instances: list[Instance]) -> list[list[str]]:
         matches: dict[tuple[str, str], list[str]] = defaultdict(list)
         for instance in instances:
             family = instance.family
-            if family not in _PATH_KEYS:
-                continue
             try:
-                path = _hint(entries.get(instance.id, msgspec.Raw(b"{}")), family)
+                entry = msgspec.json.decode(
+                    entries.get(instance.id, msgspec.Raw(b"{}")), type=_Profile
+                )
+                hint = _hint(entry, family) if family in _PATH_KEYS else None
             except msgspec.DecodeError:
                 continue
-            if path:
+            config = entry.config
+            paths = (
+                config.home_path,
+                config.config_dir,
+                config.profile_directory,
+                config.state_dir,
+                config.state_directory,
+                config.data_dir,
+                hint,
+            )
+            for path in paths:
+                if not path or not path.strip():
+                    continue
+                path = path.strip()
                 # Lexical comparison only. Never follow profile links, expand variables or
                 # consult the Keychain. Only the instance IDs leave this function.
                 parts = Path(path).parts
                 if parts and parts[0] == "~":
                     path = str(Path.home().joinpath(*parts[1:]))
-                matches[family, os.path.normcase(os.path.normpath(path))].append(instance.id)
-        return [ids for ids in matches.values() if len(ids) > 1]
+                ids = matches[family, os.path.normcase(os.path.normpath(path))]
+                if instance.id not in ids:
+                    ids.append(instance.id)
+        return [
+            list(ids) for ids in dict.fromkeys(tuple(v) for v in matches.values() if len(v) > 1)
+        ]
 
     return read_settings(paths, groups)

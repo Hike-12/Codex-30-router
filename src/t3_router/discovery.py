@@ -69,6 +69,15 @@ class _Settings(msgspec.Struct, rename="camel"):
     provider_instances: dict[str, msgspec.Raw] = {}
 
 
+class _Registration(msgspec.Struct, rename="camel"):
+    mcp_servers: dict[str, msgspec.Raw] = {}
+
+
+class _Server(msgspec.Struct):
+    enabled: bool = True
+    command: str = ""
+
+
 class _Config(msgspec.Struct):
     enabled: bool | None = None
 
@@ -212,6 +221,26 @@ def read_settings(paths: Paths, project: Callable[[dict[str, msgspec.Raw]], T]) 
 def _entries(raw: dict[str, msgspec.Raw]) -> dict[str, _Entry | None]:
     # Keep the ID of a malformed entry so it cannot fall back to a stale built-in cache.
     return {key: _decode(value, _Entry) for key, value in raw.items() if SLUG.fullmatch(key)}
+
+
+def installation(paths: Paths) -> tuple[str, list[str]]:
+    """Inspect just the router registration and disabled provider IDs."""
+
+    def registration(data: mmap.mmap) -> str:
+        servers = msgspec.json.decode(data, type=_Registration).mcp_servers
+        if "t3-router" not in servers:
+            return "missing"
+        server = _decode(servers["t3-router"], _Server)
+        if not server or not server.command.strip():
+            return "invalid"
+        return "registered" if server.enabled else "disabled"
+
+    entries = read_settings(paths, _entries)
+    disabled = sorted(key for key, entry in entries.items() if entry and not entry.is_enabled())
+    try:
+        return _read_metadata(paths.settings, registration), disabled
+    except (OSError, ValueError, msgspec.DecodeError):
+        return "invalid", disabled
 
 
 def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:

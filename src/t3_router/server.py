@@ -12,6 +12,7 @@ from mcp.server.fastmcp.server import Settings
 from mcp.shared.exceptions import McpError
 
 from . import RouterError
+from .dashboard import dashboard_html
 from .router import Router
 
 TOOLS = (
@@ -21,6 +22,7 @@ TOOLS = (
     "report_rate_limit",
     "get_rules",
     "update_rules",
+    "get_dashboard_html",
 )
 
 
@@ -28,9 +30,23 @@ def build_server(router: Router) -> FastMCP:
     # FastMCP v1 otherwise opens the current project's .env at startup.
     Settings.model_config["env_file"] = None
     server = FastMCP("t3-router", log_level="WARNING")
-    for name in TOOLS:
+
+    def get_dashboard_html() -> str:
+        """Return a read-only HTML snapshot. Render it inline with html_preview and html_render."""
+        return dashboard_html(router.get_quota_status())
+
+    uri = "ui://t3-router/dashboard"
+    server.resource(uri, mime_type="text/html;profile=mcp-app")(get_dashboard_html)
+    server.add_tool(get_dashboard_html, structured_output=True, meta={"ui": {"resourceUri": uri}})
+    for name in TOOLS[:-1]:
         server.add_tool(getattr(router, name), name=name, structured_output=True)
     return server
+
+
+def mcp_config(router: Router) -> dict[str, object]:
+    params = launch_parameters(router)
+    config = params.model_dump(include={"command", "args", "env"}, exclude_none=True)
+    return {"mcpServers": {"t3-router": config}}
 
 
 def launch_parameters(router: Router) -> StdioServerParameters:

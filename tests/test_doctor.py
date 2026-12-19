@@ -27,6 +27,9 @@ def test_doctor_identifies_unhealthy_providers_without_leaking_details(paths, ca
 
 def test_doctor_respects_freshness_rules_and_leaves_reservations_alone(paths, capsys):
     settings(paths, seat="claudeAgent")
+    data = json.loads(paths.settings.read_text())
+    data["mcpServers"] = {"t3-router": {"command": "t3-router", "args": ["serve"]}}
+    paths.settings.write_text(json.dumps(data))
     cache(paths, "seat", window("weekly", 80))
     router = Router(paths, NOW.timestamp)
     router.update_rules({"quota_max_age_minutes": 10})
@@ -39,6 +42,20 @@ def test_doctor_respects_freshness_rules_and_leaves_reservations_alone(paths, ca
     assert doctor(router) == 0
     assert "stale quota (11m old)" in capsys.readouterr().out
     assert original == state.read_bytes()
+
+
+def test_install_diagnostics_skip_disabled_cache_and_private_settings(paths, capsys):
+    config = {"driver": "other", "config": {"stateDir": "private-fixture"}}
+    settings(paths, first=config, second=config, off=dict(config, enabled=False))
+    data = json.loads(paths.settings.read_text())
+    data["sourceControlHosts"] = {"token": "private-fixture"}
+    data["mcpServers"] = {"other": {"env": {"KEY": "private-fixture"}}}
+    paths.settings.write_text(json.dumps(data))
+    assert main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "Python " in out and "T3_HOME" in out and "t3-router init" in out
+    assert "off  disabled" in out and "first, second  possible shared limit" in out
+    assert "mcpServers.t3-router missing" in out and "private-fixture" not in out
 
 
 def test_shared_profiles_use_only_public_directory_hints(paths, monkeypatch, capsys):

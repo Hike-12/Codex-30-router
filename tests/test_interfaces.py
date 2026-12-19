@@ -11,8 +11,35 @@ from mcp import ClientSession
 from mcp.client.stdio import stdio_client
 
 from t3_router.cli import _status, main
+from t3_router.dashboard import dashboard_html
 from t3_router.router import Router
 from t3_router.server import build_server, launch_parameters
+
+
+def test_snapshot_escapes_data_and_has_no_active_content(paths):
+    settings(paths, seat="claudeAgent", alt="codex")
+    cache(
+        paths,
+        "seat",
+        window("weekly", 90),
+        models=[{"slug": "<script>alert(1)</script>"}],
+        auth={"token": "private-fixture"},
+        message="private-fixture",
+    )
+    router = Router(paths, NOW.timestamp)
+    router.report_rate_limit("alt", 32)
+    html = dashboard_html(router.get_quota_status())
+    assert "90%" in html and "cooldown 32s" in html and "&lt;script&gt;" in html
+    for forbidden in (
+        "<script",
+        "private-fixture",
+        "http:",
+        "https:",
+        "src=",
+        "fetch(",
+        "127.0.0.1",
+    ):
+        assert forbidden not in html
 
 
 def test_status_keeps_long_ids_and_timers_on_one_line(paths, monkeypatch, capsys):
@@ -49,7 +76,7 @@ def test_init_and_status(paths, capsys):
     settings(paths, team="claudeAgent")
     assert main(["init", "--dry-run"]) == 0
     output = capsys.readouterr().out
-    assert "Verified 6 MCP tools" in output
+    assert "Verified 7 MCP tools" in output
     config = json.loads(output[output.index("{") :])["mcpServers"]["t3-router"]
     assert Path(config["command"]).is_absolute()
     assert config["args"][-1] == "serve"
@@ -93,7 +120,7 @@ def test_fastmcp_skips_project_dotenv(paths, monkeypatch, tmp_path):
     build_server(Router(paths))
 
 
-def test_all_six_tools_through_stdio(paths):
+def test_all_seven_tools_through_stdio(paths):
     settings(paths, team="claudeAgent", alternate="codex")
     cache(
         paths,
@@ -120,6 +147,7 @@ def test_all_six_tools_through_stdio(paths):
             listing = await session.list_tools()
             assert {tool.name for tool in listing.tools} == {
                 "get_quota_status",
+                "get_dashboard_html",
                 "get_rules",
                 "update_rules",
                 "pick_best_route",
@@ -127,6 +155,11 @@ def test_all_six_tools_through_stdio(paths):
                 "report_rate_limit",
             }
             assert all(tool.outputSchema for tool in listing.tools)
+            app = next(t for t in listing.tools if t.name == "get_dashboard_html")
+            uri = app.meta["ui"]["resourceUri"]
+            resource = (await session.read_resource(uri)).contents[0]
+            assert resource.mimeType == "text/html;profile=mcp-app"
+            assert "Provider pool" in resource.text and "private-fixture" not in resource.text
 
             async def call(name, **arguments):
                 result = await session.call_tool(name, arguments)
@@ -134,6 +167,9 @@ def test_all_six_tools_through_stdio(paths):
                 assert not result.isError, result.content
                 return result.structuredContent
 
+            snapshot = await call("get_dashboard_html")
+            assert "Provider pool" in snapshot["result"]
+            assert not paths.router.exists()
             rules = await call("get_rules")
             assert rules["allowed_families"] == []
             await call("update_rules", patch={"allowed_families": ["claude"]})

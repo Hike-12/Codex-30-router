@@ -111,7 +111,7 @@ def _status(status: QuotaStatus) -> None:
 
 
 def _init(router: Router, dry_run: bool) -> None:
-    from .server import TOOLS, launch_parameters, verify_server
+    from .server import TOOLS, launch_parameters, mcp_config, verify_server
 
     instances = discover(router.paths)
     router.get_rules()
@@ -124,8 +124,7 @@ def _init(router: Router, dry_run: bool) -> None:
     )
     print(f"Rules{' (dry run)' if dry_run else ''}  {router.paths.router / 'rules.json'}")
     print("Add this server under Settings > Tools in T3 Code, then start a new session.")
-    config = params.model_dump(include={"command", "args", "env"}, exclude_none=True)
-    print(json.dumps({"mcpServers": {"t3-router": config}}, indent=2))
+    print(json.dumps(mcp_config(router), indent=2))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
