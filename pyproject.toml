@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "t3-router"
+version = "0.1.0"
+description = "Quota-aware provider selection for T3 Code's native delegate_task"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "filelock>=3.16,<5",
+    "mcp>=1.30,<2",
+    "msgspec>=0.19,<1",
+    "pydantic>=2.11,<3",
+]
+
+[project.scripts]
+t3-router = "t3_router.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "mypy>=1.15", "ruff>=0.11"]
+
+[project.urls]
+Repository = "https://github.com/Hike-12/Codex-30-router"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.ruff]
+line-length = 100

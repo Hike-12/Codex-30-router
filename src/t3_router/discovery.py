@@ -1,0 +1,237 @@
+"""Read only T3's provider metadata and per-instance status snapshots."""
+
+import mmap
+import os
+import re
+import stat
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypeVar
+
+import msgspec
+
+from . import RouterError
+
+SLUG = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
+_OPT_IN_DRIVERS = {"antigravity", "opencode", "cursor", "fx", "kiro", "muse", "pi"}
+
+
+def family_name(driver: str) -> str:
+    name = driver.strip().lower()
+    if name in {"claudeagent", "anthropic"}:
+        return "claude"
+    if name in {"gpt", "openai"}:
+        return "codex"
+    return name
+
+
+@dataclass(frozen=True)
+class Paths:
+    t3: Path
+    router: Path
+
+    @property
+    def settings(self) -> Path:
+        return settings_path(self.t3)
+
+    @classmethod
+    def discover(cls) -> "Paths":
+        home = Path.home()
+        router = Path(os.environ.get("T3_ROUTER_HOME") or home / ".t3-router").expanduser()
+        override = os.environ.get("T3_HOME") or os.environ.get("T3CODE_HOME")
+        if override:
+            return cls(Path(override).expanduser().resolve(), router.resolve())
+
+        roots = [home / ".t3"]
+        support = None
+        if sys.platform == "win32" and os.environ.get("APPDATA"):
+            support = Path(os.environ["APPDATA"])
+        elif sys.platform == "darwin":
+            support = home / "Library" / "Application Support"
+        if support:
+            roots.extend(support / name for name in ("T3 Code", "T3Code", "t3code", "t3", ".t3"))
+        root = next((p for p in roots if settings_path(p).is_file()), roots[0])
+        return cls(root.resolve(), router.resolve())
+
+
+def settings_path(root: Path) -> Path:
+    primary = root / "userdata" / "settings.json"
+    direct = root / "settings.json"
+    return direct if not primary.exists() and direct.is_file() else primary
+
+
+# These projections skip unrelated JSON values in the decoder. In particular,
+# environment, auth, messages, and the contents of provider homes stay opaque.
+class _Settings(msgspec.Struct, rename="camel"):
+    provider_instances: dict[str, msgspec.Raw] = {}
+
+
+class _Config(msgspec.Struct):
+    enabled: bool | None = None
+
+
+class _Entry(msgspec.Struct, rename="camel"):
+    driver: str
+    enabled: bool | None = None
+    config: _Config | None = None
+    usage_access: str | None = None
+
+
+class Choice(msgspec.Struct):
+    id: str
+
+
+class Option(msgspec.Struct):
+    id: str
+    role: str | None = None
+    options: tuple[Choice, ...] = ()
+
+
+class Capabilities(msgspec.Struct, rename="camel"):
+    option_descriptors: tuple[Option, ...] = ()
+
+
+class Model(msgspec.Struct, rename="camel"):
+    slug: str
+    is_default: bool = False
+    aliases: tuple[str, ...] = ()
+    capabilities: Capabilities | None = None
+
+
+class Window(msgspec.Struct, rename="camel"):
+    used_percent: float
+    id: str = ""
+    kind: str = ""
+    resets_at: str | None = None
+    window_duration_mins: int | None = None
+    model_ids: tuple[str, ...] | None = None
+    provider_ids: tuple[str, ...] | None = None
+
+
+class _Unavailable(msgspec.Struct):
+    pass
+
+
+class _Limits(msgspec.Struct, rename="camel"):
+    checked_at: str | None = None
+    windows: tuple[msgspec.Raw, ...] = ()
+    needs_usage_access: bool = False
+    zero_spend_cap: bool = False
+    unavailable: _Unavailable | None = None
+
+
+class _Snapshot(msgspec.Struct, rename="camel"):
+    instance_id: str | None = None
+    driver: str | None = None
+    enabled: bool | None = None
+    installed: bool | None = None
+    status: str | None = None
+    models: tuple[msgspec.Raw, ...] = ()
+    usage_limits: msgspec.Raw = msgspec.Raw(b"null")
+
+
+@dataclass(frozen=True)
+class Instance:
+    id: str
+    driver: str
+    models: tuple[Model, ...] = ()
+    windows: tuple[Window, ...] = ()
+    checked_at: str | None = None
+    unavailable: bool = False
+    zero_spend_cap: bool = False
+
+    @property
+    def family(self) -> str:
+        return family_name(self.driver)
+
+
+T = TypeVar("T")
+
+
+def _read_metadata(path: Path, project: Callable[[mmap.mmap], T]) -> T:
+    # Both inputs are single regular files directly below the resolved T3 root.
+    # Map them read-only so the application never copies their full text.
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.resolve() != path.absolute():
+        raise OSError("Expected an ordinary T3 metadata file")
+    if not 0 < info.st_size <= 32 * 1024 * 1024:
+        raise OSError("Invalid T3 metadata size")
+    with path.open("rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        return project(data)
+
+
+def _decode(raw: msgspec.Raw, schema: type[T]) -> T | None:
+    try:
+        return msgspec.json.decode(raw, type=schema)
+    except msgspec.DecodeError:
+        return None
+
+
+def _entries(data: mmap.mmap) -> dict[str, _Entry]:
+    settings = msgspec.json.decode(data, type=_Settings)
+    entries = {}
+    for key, value in settings.provider_instances.items():
+        entry = _decode(value, _Entry)
+        if entry and SLUG.fullmatch(key) and SLUG.fullmatch(entry.driver):
+            entries[key] = entry
+    return entries
+
+
+def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
+    cached = msgspec.json.decode(data, type=_Snapshot)
+    if cached.instance_id != key or cached.driver != entry.driver:
+        return None
+    if entry.enabled is None and cached.enabled is False:
+        return None
+    models = tuple(m for raw in cached.models if (m := _decode(raw, Model)) and m.slug.strip())
+    unavailable = cached.installed is False or cached.status in {"error", "disabled"}
+    instance = Instance(key, entry.driver, models, unavailable=unavailable)
+    if entry.usage_access == "denied":
+        return instance
+    limits = _decode(cached.usage_limits, _Limits)
+    if limits is None or limits.needs_usage_access or limits.unavailable is not None:
+        return instance
+    windows = tuple(w for raw in limits.windows if (w := _decode(raw, Window)) is not None)
+    return Instance(
+        key, entry.driver, models, windows, limits.checked_at, unavailable, limits.zero_spend_cap
+    )
+
+
+def _read_cache(root: Path, key: str, entry: _Entry) -> Instance | None:
+    if key.lower() in {"auth", "credentials", "cookies", "secrets", "tokens"}:
+        return None
+    try:
+        return _read_metadata(
+            root / "caches" / f"{key}.json", lambda data: _snapshot(data, key, entry)
+        )
+    except (OSError, ValueError, msgspec.DecodeError):
+        return None
+
+
+def discover(paths: Paths) -> list[Instance]:
+    try:
+        entries = _read_metadata(paths.settings, _entries)
+    except (OSError, ValueError, msgspec.DecodeError):
+        raise RouterError(
+            "Could not read T3 settings.json. Open T3 Code or set T3_HOME to its data directory."
+        ) from None
+
+    result = []
+    for key, entry in entries.items():
+        nested = entry.config.enabled if entry.config else None
+        if entry.enabled is False or nested is False:
+            continue
+        cached = _read_cache(paths.t3, key, entry)
+        if not (cached or entry.enabled or nested or entry.driver not in _OPT_IN_DRIVERS):
+            continue
+        result.append(cached or Instance(key, entry.driver))
+
+    # T3 can omit the two built-in enabled instances from its sparse settings.
+    for driver in ("codex", "claudeAgent"):
+        if driver not in entries:
+            cached = _read_cache(paths.t3, driver, _Entry(driver))
+            if cached:
+                result.append(cached)
+    return sorted(result, key=lambda instance: instance.id)
