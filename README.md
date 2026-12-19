@@ -19,8 +19,9 @@ If needed, install uv with `brew install uv` or use the [standalone installer](h
 ```sh
 uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
 export PATH="$(uv tool dir --bin):$PATH"
+uv tool update-shell
 t3-router init
-t3-router status
+t3-router ui
 ```
 
 ### Windows
@@ -31,24 +32,68 @@ In PowerShell, install uv if needed, then reopen PowerShell.
 winget install --id astral-sh.uv --exact
 ```
 
+If `winget` is unavailable, run `python -m pip install -U uv` with an existing Python installation. Without Python, use the [Astral installer](https://docs.astral.sh/uv/getting-started/installation/) in PowerShell.
+
 ```powershell
-uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
-$env:Path = "$(uv tool dir --bin);$env:Path"
-t3-router init
-t3-router status
+irm https://astral.sh/uv/install.ps1 | iex
 ```
 
-If a future terminal cannot find `t3-router`, run `uv tool update-shell` and reopen it.
+Install the router. The first PATH line covers Astral's default directory and the second handles custom uv tool locations.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
+uv tool install --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+$env:Path = "$(uv tool dir --bin);$env:Path"
+uv tool update-shell
+t3-router init
+t3-router ui
+```
+
+Reopen your terminal after `uv tool update-shell`. To update an earlier install from this repository, close T3 Code and any running router panels first. Windows locks running launchers. Use a separate terminal, then reopen T3 Code and start a new thread.
+
+```sh
+uv tool install --reinstall --python 3.13 https://github.com/Hike-12/Codex-30-router/archive/refs/heads/main.zip
+t3-router init --dry-run
+```
+
+### Local control panel
+
+`t3-router ui` opens your browser on a free port at `127.0.0.1`. Use `t3-router ui --no-open` to print the URL only, or add `--port 8765` to choose a port. Use the exact printed address. Keep the terminal running and press Ctrl+C to stop. The page includes a temporary API token, so keep the page source private.
+
+- **Provider pool** refreshes every 15 seconds. Inspect quota, reset timers, recent work, and cooldowns. **Clear cooldown** removes only the local hold. It does not reset provider limits.
+- **Rules editor** lets you restrict families, exclude instances, adjust scoring, set model and thought-level preferences, and define keyword or tag overrides. **Save changes** validates the edit before writing `~/.t3-router/rules.json`.
+- **Route tester** previews the exact delegation target, score components, and fallbacks for saved rules. It leaves reservations and dispatch history untouched.
+- **Setup** shows diagnostics and copies the configuration for the current installation. No web build or extra packages are needed.
 
 ### Connect to T3 Code
 
-1. `init` discovers providers, checks all six tools over stdio, creates missing rules, and prints JSON. Use `init --dry-run` to skip file creation.
-2. Add **t3-router** as a local MCP server under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md). Enter the absolute command, `serve` argument, and environment variables from the printed JSON. If editing T3 settings directly, merge the entry under `mcpServers` and keep existing servers.
-3. Start a new parent thread and paste the [orchestrator prompt](ORCHESTRATOR_PROMPT.md). The parent handles trivial questions and typo fixes inline. For delegated work it calls `pick_best_route` and passes the returned `target` to T3's native `delegate_task`. T3 handles logins and dispatch. Supported reasoning levels go in the provider's own `target.options`.
+1. `t3-router init` verifies seven tools over stdio, creates missing rules, and prints JSON. Use `init --dry-run` to skip file creation. The panel's **Setup** tab provides the same JSON.
+2. In T3 Code, search Settings for **MCP**. Under [Settings > Tools](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md), add a local server named `t3-router` using the absolute command, arguments and environment from the snippet.
+3. If **Tools** is missing, open the settings file on the machine running T3. On Windows, paste `%USERPROFILE%\.t3\userdata\settings.json` into File Explorer. On macOS, use Finder's **Go to Folder** with `~/.t3/userdata/settings.json`. For a custom T3 home, use its `userdata/settings.json`.
+4. In that file, find the **top-level** `mcpServers` object. If present, add just its new `"t3-router": {...}` member, separated from other entries by a comma. If missing, add the `mcpServers` property at the top level. Keep all other settings and servers intact. Leave `sourceControlHosts` and its tokens untouched. Never paste your full settings file into chat.
+
+   This example shows the shape only. Use the actual command and environment from your snippet. Windows JSON paths need doubled backslashes.
+
+   ```json
+   {
+     "mcpServers": {
+       "existing-server": { "command": "existing-tool" },
+       "t3-router": {
+         "command": "C:\\Users\\YOU\\.local\\bin\\t3-router.exe",
+         "args": ["serve"],
+         "env": { "T3_HOME": "C:\\Users\\YOU\\.t3" }
+       }
+     }
+   }
+   ```
+
+5. Save and start a **new thread** in T3 Code so the MCP server loads. Paste the [orchestrator prompt](ORCHESTRATOR_PROMPT.md) for delegation. Trivial questions stay in the parent. Other tasks use the selected `target` with T3's native `delegate_task`.
+
+For a read-only [inline view](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md), ask **“Call get_dashboard_html and show the result inline.”** Compatible hosts display the MCP App. Otherwise the parent can pass the returned HTML to `html_preview` and `html_render`. Call again to refresh. The local web server can be stopped.
 
 ## Check provider health
 
-Run `t3-router doctor` to check installations, sign-in flags, model preferences, stale or missing quotas, and cooldowns. It reads the latest local T3 snapshots without reserving seats. Refresh **Settings > Providers** in T3 if the snapshots are out of date.
+Run `t3-router doctor` to check Python, the launcher, T3 home, MCP registration, enabled and disabled instances, installation and sign-in flags, model preferences, quota freshness, and cooldowns. It reports next steps without changing settings or reserving seats. Refresh **Settings > Providers** in T3 if the snapshots are out of date.
 
 The doctor flags possible shared limits when instances in one family point to the same profile directory. It compares path hints in memory and prints only instance IDs. It cannot detect every shared subscription or Keychain login. It never opens those directories or the Keychain.
 
@@ -90,7 +135,7 @@ Edit `~/.t3-router/rules.json` or use `get_rules` and `update_rules`. Changes ap
 
 The router reads provider metadata and usage windows from `~/.t3/userdata/settings.json` and `~/.t3/caches/<instanceId>.json`. It also checks Windows AppData and macOS Application Support. Set `T3_HOME` to the T3 data directory before `init` for a custom location. It never opens provider credential files or calls provider APIs. Rules and a bounded, locked `state.json` live under `~/.t3-router` (override with `T3_ROUTER_HOME`).
 
-[GitHub Actions](https://github.com/Hike-12/Codex-30-router/actions/workflows/test.yml) runs pytest and the installed `init` and `doctor` commands on macOS and Windows with Python 3.11 and 3.13.
+[GitHub Actions](https://github.com/Hike-12/Codex-30-router/actions/workflows/ci.yml) runs pytest and smoke-tests `init`, `doctor` and the local UI on macOS and Windows with Python 3.11 and 3.13.
 
 From a checkout with Python 3.11+, use `pipx install .` for a persistent install or `uvx --from . t3-router status` for a preview. For development, run these commands in a virtual environment.
 

@@ -10,20 +10,21 @@ from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.server import Settings
 from mcp.shared.exceptions import McpError
+from mcp.types import ToolAnnotations
 
 from . import RouterError
 from .dashboard import dashboard_html
 from .router import Router
 
-TOOLS = (
+ROUTER_TOOLS = (
     "get_quota_status",
     "pick_best_route",
     "record_dispatch",
     "report_rate_limit",
     "get_rules",
     "update_rules",
-    "get_dashboard_html",
 )
+TOOLS = (*ROUTER_TOOLS, "get_dashboard_html")
 
 
 def build_server(router: Router) -> FastMCP:
@@ -37,8 +38,13 @@ def build_server(router: Router) -> FastMCP:
 
     uri = "ui://t3-router/dashboard"
     server.resource(uri, mime_type="text/html;profile=mcp-app")(get_dashboard_html)
-    server.add_tool(get_dashboard_html, structured_output=True, meta={"ui": {"resourceUri": uri}})
-    for name in TOOLS[:-1]:
+    server.add_tool(
+        get_dashboard_html,
+        structured_output=True,
+        meta={"ui": {"resourceUri": uri}},
+        annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
+    )
+    for name in ROUTER_TOOLS:
         server.add_tool(getattr(router, name), name=name, structured_output=True)
     return server
 

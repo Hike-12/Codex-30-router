@@ -156,6 +156,7 @@ def test_all_seven_tools_through_stdio(paths):
             }
             assert all(tool.outputSchema for tool in listing.tools)
             app = next(t for t in listing.tools if t.name == "get_dashboard_html")
+            assert app.annotations.readOnlyHint
             uri = app.meta["ui"]["resourceUri"]
             resource = (await session.read_resource(uri)).contents[0]
             assert resource.mimeType == "text/html;profile=mcp-app"

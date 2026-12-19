@@ -12,6 +12,13 @@ from t3_router.doctor import doctor
 from t3_router.router import Router
 
 
+def test_broken_home_still_reports_detected_paths(paths, capsys):
+    assert main(["doctor"]) == 1
+    report = capsys.readouterr().out
+    assert "Python " in report and str(paths.t3.resolve()) in report
+    assert "set T3_HOME" in report and not paths.router.exists()
+
+
 def test_doctor_identifies_unhealthy_providers_without_leaking_details(paths, capsys):
     settings(paths, a="codex", b="claudeAgent", c="opencode", d="other")
     cache(paths, "a", driver="codex", installed=False, message="private-fixture")

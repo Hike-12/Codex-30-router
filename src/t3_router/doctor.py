@@ -97,11 +97,6 @@ class Report(BaseModel):
 
 def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
     live = _read_capabilities(sys.stdin) if capabilities_stdin else None
-    instances = discover(router.paths)
-    rules = router.get_rules()
-    now = router.clock()
-    state = State.load(router.paths.router, now)
-    registration, disabled = installation(router.paths)
     launcher = Path(sys.executable).with_name(
         "t3-router.exe" if sys.platform == "win32" else "t3-router"
     )
@@ -110,6 +105,15 @@ def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
         f"t3-router   {launcher if launcher.is_file() else Path(__file__).parent}",
         f"T3_HOME   {router.paths.t3}",
     ]
+    try:
+        instances = discover(router.paths)
+        registration, disabled = installation(router.paths)
+        rules = router.get_rules()
+        now = router.clock()
+        state = State.load(router.paths.router, now)
+    except RouterError as exc:
+        lines.append(f"ERROR  {exc}")
+        return Report(lines=lines, errors=1, warnings=0)
     errors = warnings = 0
     if registration == "registered":
         lines.append("OK     mcpServers.t3-router registered")
