@@ -185,6 +185,21 @@ def test_parallel_reservations_spread_before_reusing_an_instance(router, paths):
     assert all(r.active_reservations == 0 for r in router.get_quota_status().instances)
 
 
+def test_abandoned_reservation_loses_all_pressure_after_restart(router, paths):
+    settings(paths, a="claudeAgent", b="claudeAgent")
+    cache(paths, "a", window("session", 60))
+    cache(paths, "b", window("session", 40))
+    assert router.pick_best_route("medium").providerInstanceId == "a"
+
+    before = Router(paths, lambda: NOW.timestamp() + 119).get_quota_status()
+    assert before.top_picks["medium"].providerInstanceId == "b"
+    restarted = Router(paths, lambda: NOW.timestamp() + 120)
+    after = restarted.get_quota_status()
+    assert after.instances[0].active_reservations == after.instances[0].recent_dispatch_count == 0
+    assert restarted.pick_best_route("medium").providerInstanceId == "a"
+    assert len(json.loads((paths.router / "state.json").read_text())["events"]) == 1
+
+
 def test_unknown_instance_and_broken_state_do_not_reset_cooldowns(router, paths):
     settings(paths, a="claudeAgent")
     with pytest.raises(RouterError, match="Unknown provider"):
