@@ -85,6 +85,8 @@ def test_transient_windows_sharing_violation_keeps_the_update(paths, monkeypatch
     attempts = []
 
     def busy_once(source, target):
+        if target.name != "rules.json":
+            return replace(source, target)
         attempts.append(source)
         if len(attempts) == 1:
             assert read_rules(paths.router) == old

@@ -11,6 +11,11 @@ NOW = datetime(2026, 12, 19, 12, tzinfo=UTC)
 
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Paths:
+    tmp_path = tmp_path.resolve()
+    home = tmp_path / "Private Home"
+    home.mkdir()
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
     paths = Paths(tmp_path / "T3 Home", tmp_path / "Router Home")
     paths.settings.parent.mkdir(parents=True)
     (paths.t3 / "caches").mkdir()

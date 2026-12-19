@@ -7,21 +7,29 @@ import msgspec
 
 from . import RouterError
 from .discovery import discover
+from .instructions import GUIDE
+from .links import plan_links
 from .router import Router
+from .rules import plan_rules
 from .server import TOOLS, launch_parameters, mcp_config, verify_server
-from .storage import backup_file, locked, read_regular, write_bytes
+from .storage import Edit, apply_edits, locked, read_regular
 
 
-def initialize(router: Router, dry_run: bool, *, fresh: bool = False) -> None:
+def _verify(router: Router, *, fresh: bool = False) -> None:
     instances = [] if fresh else discover(router.paths)
     router.get_rules()
     asyncio.run(verify_server(launch_parameters(router)))
-    if not dry_run:
-        router.update_rules({})
     print(
         f"Found {len(instances)} enabled T3 instances. Verified {len(TOOLS)} MCP tools over stdio."
     )
+
+
+def initialize(router: Router, dry_run: bool) -> None:
+    _verify(router)
+    if not dry_run:
+        router.update_rules({})
     print(f"Rules{' (dry run)' if dry_run else ''}  {router.paths.router / 'rules.json'}")
+    print(f"Guide  {router.paths.router / GUIDE}")
 
 
 # msgspec validates the object and gives us exact lengths for opaque values.
@@ -67,27 +75,35 @@ def _merge(data: bytes, registration: object) -> bytes:
         ) from None
 
 
-def install(router: Router, dry_run: bool, yes: bool) -> None:
+def install(router: Router, dry_run: bool, yes: bool, *, link: bool = True) -> None:
     path = router.paths.settings
     try:
         original = read_regular(path)
         entry = mcp_config(router)["mcpServers"]["t3-router"]
         merged = _merge(original if original is not None else b"{}\n", entry)
+        _, managed = plan_rules(router.paths.router, {})
+        links = plan_links(router.paths.router, True) if link else []
+        edits = [*managed, Edit(path, original, merged), *links]
         print(f"T3 settings  {path}")
+        print(f"Guide  {router.paths.router / GUIDE}")
+        if link and not links:
+            print(
+                "No existing global agent files. Create the desired agent Markdown file and rerun install to link it."
+            )
+        for edit in edits:
+            action = (
+                "Unchanged"
+                if edit.original == edit.updated
+                else ("Create" if edit.original is None else "Back up and update")
+            )
+            print(f"  {action}  {edit.path}")
         if dry_run:
-            initialize(router, True, fresh=original is None)
+            _verify(router, fresh=original is None)
             print("Dry run. No files written.")
-            if merged != original:
-                print(
-                    "Would register t3-router"
-                    + (" after making a backup." if original is not None else ".")
-                )
-            else:
-                print("Already registered.")
             return
         if not yes:
             try:
-                answer = input("Initialize rules and register t3-router in T3 Code? [y/N] ")
+                answer = input("Apply these t3-router installation changes? [y/N] ")
             except EOFError:
                 raise RouterError(
                     "No confirmation received. Use --yes for unattended setup."
@@ -96,20 +112,15 @@ def install(router: Router, dry_run: bool, yes: bool) -> None:
                 print("Cancelled. No files written.")
                 return
 
-        initialize(router, False, fresh=original is None)
+        _verify(router, fresh=original is None)
         with locked(router.paths.router):
-            if router.paths.settings != path or read_regular(path) != original:
+            if router.paths.settings != path:
                 raise RouterError(
                     "T3 settings changed during installation. Retry t3-router install."
                 )
-            if merged == original:
-                print("Already registered.")
-            else:
-                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                if original is not None:
-                    print(f"Backup  {backup_file(path, original)}")
-                write_bytes(path, merged)
-                print("Registered t3-router.")
+            for backup in apply_edits(edits):
+                print(f"Backup  {backup}")
+            print("Already registered." if merged == original else "Registered t3-router.")
     except OSError:
         raise RouterError(
             "Cannot install into T3 settings.json. Check permissions and free space."

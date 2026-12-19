@@ -11,6 +11,7 @@ from pydantic import Field, ValidationError
 
 from . import RouterError
 from .doctor import diagnose
+from .links import link_status, set_links
 from .router import Router
 from .rules import Complexity, Family, InstanceId, Name, PromptOverride
 from .storage import Document
@@ -27,6 +28,10 @@ class Preview(Document):
 
 class Clear(Document):
     instance_id: InstanceId
+
+
+class LinkRequest(Document):
+    enabled: bool
 
 
 class Panel(ThreadingHTTPServer):
@@ -124,6 +129,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = json.dumps([entry.model_dump() for entry in router.catalog()])
             case "GET", "/api/rules":
                 result = router.get_rules().model_dump_json()
+            case "GET", "/api/links":
+                result = link_status(router.paths.router).model_dump_json()
+            case "POST", "/api/links":
+                set_links(router.paths.router, LinkRequest.model_validate(body).enabled)
+                result = link_status(router.paths.router).model_dump_json()
             case "GET", "/api/doctor":
                 result = diagnose(router).model_dump_json()
             case "GET", "/api/setup":

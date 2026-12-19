@@ -8,7 +8,16 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Field, StringConstraints, ValidationError, model_validator
 
 from .discovery import SLUG, family_name
-from .storage import Document, invalid_document, locked, read_document, write_document
+from .instructions import GUIDE, render
+from .storage import (
+    Document,
+    Edit,
+    apply_edits,
+    invalid_document,
+    locked,
+    read_document,
+    read_regular,
+)
 
 Complexity = Literal["low", "medium", "high"]
 LEVELS: tuple[Complexity, ...] = ("low", "medium", "high")
@@ -160,7 +169,7 @@ class Rules(Document):
         task_tags: Sequence[str] = (),
         override: PromptOverride | None = None,
     ) -> "Policy":
-        prompt = override or PromptOverride()
+        prompt = PromptOverride.model_validate(override) if override else PromptOverride()
         tags = {tag.strip().casefold() for tag in task_tags}
         rule = next((rule for rule in self.custom_rules if rule.matches(tags)), None)
         level = prompt.complexity or (rule.complexity if rule else None) or level
@@ -211,17 +220,30 @@ def read_rules(directory: Path) -> Rules:
     return read_document(directory / "rules.json", Rules)
 
 
-def update_rules(directory: Path, patch: dict[str, object]) -> Rules:
+def plan_rules(directory: Path, patch: dict[str, object]) -> tuple[Rules, list[Edit]]:
     path = directory / "rules.json"
-    with locked(directory):
-        rules = read_rules(directory)
-        if path.exists() and not patch:
-            return rules
+    original = read_regular(path)
+    try:
+        rules = Rules.model_validate_json(original) if original is not None else Rules()
         merged = rules.model_dump()
         _merge(merged, patch)
-        try:
-            updated = Rules.model_validate(merged)
-        except ValidationError as exc:
-            raise invalid_document(path.name, exc) from None
-        write_document(path, updated)
+        updated = Rules.model_validate(merged)
+    except ValidationError as exc:
+        raise invalid_document(path.name, exc) from None
+    content = (
+        original
+        if original is not None and rules == updated
+        else updated.model_dump_json(indent=2).encode() + b"\n"
+    )
+    guide = directory / GUIDE
+    return updated, [
+        Edit(path, original, content),
+        Edit(guide, read_regular(guide), render(updated)),
+    ]
+
+
+def update_rules(directory: Path, patch: dict[str, object]) -> Rules:
+    with locked(directory):
+        updated, edits = plan_rules(directory, patch)
+        apply_edits(edits)
         return updated

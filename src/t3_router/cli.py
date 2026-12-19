@@ -121,6 +121,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     setup = subcommands.add_parser("install", help="Verify MCP and register it in T3 Code")
     setup.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     setup.add_argument("--yes", "-y", action="store_true", help="Skip confirmation")
+    setup.add_argument(
+        "--no-rules-link", action="store_true", help="Leave global agent instructions untouched"
+    )
+    subcommands.add_parser("uninstall-rules", help="Remove just the managed global instructions")
     subcommands.add_parser(
         "update", help="Update with uv or pipx, or identify an editable checkout"
     )
@@ -170,7 +174,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "install":
             from .install import install
 
-            install(router, args.dry_run, args.yes)
+            install(router, args.dry_run, args.yes, link=not args.no_rules_link)
+        elif args.command == "uninstall-rules":
+            from .links import set_links
+
+            backups = set_links(router.paths.router, False)
+            for backup in backups:
+                print(f"Backup  {backup}")
+            print(f"Removed {len(backups)} rules links. Start a new thread in T3 Code.")
         elif args.command == "status":
             _status(router.get_quota_status())
         elif args.command == "ui":

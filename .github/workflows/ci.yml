@@ -37,7 +37,11 @@ jobs:
           with TemporaryDirectory() as temp:
               home = Path(temp) / "T3 Home"
               router = Path(temp) / "Router Home"
-              os.environ.update(T3_HOME=str(home), T3_ROUTER_HOME=str(router))
+              user = Path(temp) / "Private Home"
+              os.environ.update(T3_HOME=str(home), T3_ROUTER_HOME=str(router), HOME=str(user), USERPROFILE=str(user))
+              agent = user / ".codex" / "AGENTS.md"
+              agent.parent.mkdir(parents=True)
+              agent.write_bytes(b"Personal instructions.\r\n")
               (home / "userdata").mkdir(parents=True)
               (home / "userdata" / "settings.json").write_text(
                   '{"providerInstances":{"demo":{"driver":"codex","enabled":true}}}',
@@ -47,12 +51,17 @@ jobs:
               original = settings.read_bytes()
               subprocess.run(["t3-router", "install", "--dry-run"], check=True, cwd=temp)
               assert settings.read_bytes() == original and not router.exists()
+              assert agent.read_bytes() == b"Personal instructions.\r\n"
               subprocess.run(["t3-router", "install", "--yes"], check=True, cwd=temp)
               assert "t3-router" in json.loads(settings.read_bytes())["mcpServers"]
               assert next(settings.parent.glob("settings.json.bak-*")).read_bytes() == original
               assert (router / "rules.json").is_file()
+              assert (router / "T3_ROUTER_RULES.md").is_file()
+              assert b"<!-- t3-router:start -->" in agent.read_bytes()
               subprocess.run(["t3-router", "init"], check=True, cwd=temp)
               subprocess.run(["t3-router", "doctor"], check=True, cwd=temp)
+              subprocess.run(["t3-router", "uninstall-rules"], check=True, cwd=temp)
+              assert agent.read_bytes() == b"Personal instructions.\r\n"
               with subprocess.Popen(
                   [sys.executable, "-m", "t3_router", "ui", "--no-open"], cwd=temp,
                   stdout=subprocess.PIPE, text=True,

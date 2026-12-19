@@ -9,7 +9,8 @@ from pydantic import BaseModel
 
 from . import RouterError
 from .discovery import SLUG, Instance, discover, installation
-from .models import Target, select_target
+from .links import link_status
+from .models import Target, policy_target, select_target
 from .profiles import shared_profiles
 from .quota import quota_for, timestamp
 from .router import Router
@@ -50,9 +51,11 @@ class _Provider(msgspec.Struct, rename="camel"):
 
 class _Capabilities(msgspec.Struct):
     providers: tuple[_Provider, ...]
+    inheritedProviderInstanceId: str | None = None
+    inheritedModel: str | None = None
 
 
-def _read_capabilities(stream: TextIO) -> dict[str, _Provider]:
+def _read_capabilities(stream: TextIO) -> _Capabilities:
     limit = 4 * 1024 * 1024
     try:
         raw = stream.read(limit + 1)
@@ -66,7 +69,7 @@ def _read_capabilities(stream: TextIO) -> dict[str, _Provider]:
     providers = {p.provider_instance_id: p for p in data.providers}
     if len(providers) != len(data.providers) or not all(map(SLUG.fullmatch, providers)):
         raise RouterError("Invalid or duplicate provider IDs in orchestrator_capabilities.")
-    return providers
+    return data
 
 
 def _quota_warning(instance: Instance, rules: Rules, now: float) -> str | None:
@@ -75,8 +78,7 @@ def _quota_warning(instance: Instance, rules: Rules, now: float) -> str | None:
     checked = timestamp(instance.checked_at)
     if checked is None or checked > now + 60:
         return "missing, invalid or future quota timestamp. Check the clock and refresh T3."
-    profile = rules.complexity_profiles.for_task("medium", instance.family)
-    target = select_target(instance, "medium", profile)
+    target = policy_target(instance, rules, rules.resolve("medium"))
     quota = quota_for(
         instance, target.get("model") if target else None, now, rules.quota_max_age_minutes
     )
@@ -96,7 +98,8 @@ class Report(BaseModel):
 
 
 def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
-    live = _read_capabilities(sys.stdin) if capabilities_stdin else None
+    capabilities = _read_capabilities(sys.stdin) if capabilities_stdin else None
+    live = {p.provider_instance_id: p for p in capabilities.providers} if capabilities else None
     launcher = Path(sys.executable).with_name(
         "t3-router.exe" if sys.platform == "win32" else "t3-router"
     )
@@ -111,6 +114,7 @@ def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
         rules = router.get_rules()
         now = router.clock()
         state = State.load(router.paths.router, now)
+        links = link_status(router.paths.router)
     except RouterError as exc:
         lines.append(f"ERROR  {exc}")
         return Report(lines=lines, errors=1, warnings=0)
@@ -119,9 +123,64 @@ def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
         lines.append("OK     mcpServers.t3-router registered")
     else:
         lines.append(
-            f"WARN   mcpServers.t3-router {registration}. Run t3-router init, merge the entry into {router.paths.settings}, then start a new thread."
+            f"WARN   mcpServers.t3-router {registration}. Run t3-router install or use t3-router init for manual setup. Start a new thread."
         )
         warnings += 1
+    if links.current:
+        lines.append(f"OK     Managed rules current   {links.guide}")
+    else:
+        lines.append("WARN   Managed rules missing or stale. Run t3-router init to regenerate.")
+        warnings += 1
+    for agent, status in links.files.items():
+        if status == "linked":
+            lines.append(f"OK     {agent}  linked")
+        elif status == "missing":
+            lines.append(
+                f"INFO   {agent}  missing. Create it and rerun install if you use this agent."
+            )
+        else:
+            hint = (
+                "Check links, encoding and marker pairs."
+                if status == "unsafe"
+                else "Use t3-router ui to link it if desired."
+            )
+            lines.append(f"WARN   {agent}  {status}. {hint}")
+            warnings += 1
+    parent = rules.preferred_orchestrator
+    if parent:
+        instance = next(
+            (i for i in instances if i.id == parent.instance_id and i.family == parent.family), None
+        )
+        target = select_target(instance, "medium", parent) if instance else None
+        if not target or (parent.thought_level and not target.get("options")):
+            lines.append(
+                "WARN   Preferred parent unavailable. Select a known instance, model and reasoning level in t3-router ui."
+            )
+            warnings += 1
+        if (
+            capabilities
+            and capabilities.inheritedProviderInstanceId
+            and parent.differs(
+                capabilities.inheritedProviderInstanceId, capabilities.inheritedModel, None
+            )
+        ):
+            lines.append(
+                "WARN   Running parent differs from the preferred orchestrator. Choose the preferred parent in a new thread if desired."
+            )
+            warnings += 1
+    for level in LEVELS:
+        policy = rules.resolve(level)
+        if policy.lock and not any(
+            i.family == policy.lock.family
+            and rules.allows(i.id, i.family)
+            and not i.problem
+            and policy_target(i, rules, policy)
+            for i in instances
+        ):
+            lines.append(
+                f"WARN   {level} executor lock has no supported instance. Check access, model and reasoning in t3-router ui."
+            )
+            warnings += 1
     for key in disabled:
         lines.append(f"INFO   {key}  disabled. Enable it in T3 Settings > Providers if needed.")
     lines.append(f"T3 router doctor   {len(instances)} enabled instances")
@@ -151,15 +210,19 @@ def diagnose(router: Router, *, capabilities_stdin: bool = False) -> Report:
                 )
         if not problems and rules.allows(key, instance.family):
             for level in LEVELS:
-                profile = rules.complexity_profiles.for_task(level, instance.family)
-                target = select_target(instance, level, profile)
+                policy = rules.resolve(level)
+                if policy.lock and policy.lock.family != instance.family:
+                    continue
+                target = policy_target(instance, rules, policy)
                 if target is None:
                     problems.append(f"{level} model missing from local catalog")
                 elif remote and (reason := remote.mismatch(target)):
                     problems.append(f"{level} {reason}")
         if problems:
             if any("model" in p or "option" in p for p in problems):
-                problems.append("Review complexity_profiles in rules.json against T3 models.")
+                problems.append(
+                    "Review complexity_profiles and locked_executors against T3 models."
+                )
             lines.append(f"ERROR  {key}  " + " | ".join(problems))
             errors += 1
         message = _quota_warning(instance, rules, now)

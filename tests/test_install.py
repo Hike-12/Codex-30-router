@@ -107,8 +107,11 @@ def test_backup_exists_before_failed_atomic_replace(paths, monkeypatch):
     paths.settings.write_bytes(original)
     paths.router.mkdir()
     (paths.router / "rules.json").write_bytes(b"{}")
+    replace = Path.replace
 
     def fail(self, destination):
+        if destination.name != "settings.json":
+            return replace(self, destination)
         assert destination == paths.settings.resolve()
         (backup,) = paths.settings.parent.glob("*.bak-*")
         assert backup.read_bytes() == original
@@ -118,3 +121,4 @@ def test_backup_exists_before_failed_atomic_replace(paths, monkeypatch):
     assert main(["install", "--yes"]) == 1
     assert paths.settings.read_bytes() == original
     assert not list(paths.settings.parent.glob(".router-*"))
+    assert not (paths.router / "T3_ROUTER_RULES.md").exists()

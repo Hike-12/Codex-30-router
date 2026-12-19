@@ -5,6 +5,7 @@ import stat
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -81,6 +82,43 @@ def backup_file(path: Path, original: bytes) -> Path:
         file.flush()
         os.fsync(file.fileno())
     return backup
+
+
+@dataclass(frozen=True)
+class Edit:
+    path: Path
+    original: bytes | None
+    updated: bytes
+
+    def check(self) -> None:
+        if read_regular(self.path) != self.original:
+            raise RouterError(f"{self.path.name} changed during setup. Retry the operation.")
+
+
+def apply_edits(edits: list[Edit]) -> list[Path]:
+    """Called under the router lock. Back up every changed user file before writing."""
+    changes = [edit for edit in edits if edit.original != edit.updated]
+    for edit in edits:
+        edit.check()
+    backups = [
+        backup_file(edit.path, edit.original) for edit in changes if edit.original is not None
+    ]
+    written: list[Edit] = []
+    try:
+        for edit in changes:
+            edit.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            edit.check()
+            write_bytes(edit.path, edit.updated)
+            written.append(edit)
+    except (OSError, RouterError):
+        for edit in reversed(written):
+            if read_regular(edit.path) == edit.updated:
+                if edit.original is None:
+                    edit.path.unlink()
+                else:
+                    write_bytes(edit.path, edit.original)
+        raise
+    return backups
 
 
 def _replace(temporary: Path, path: Path) -> None:
