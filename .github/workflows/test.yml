@@ -42,3 +42,4 @@ jobs:
               )
               subprocess.run(["t3-router", "init"], check=True, cwd=temp)
               assert (router / "rules.json").is_file()
+              subprocess.run(["t3-router", "doctor"], check=True, cwd=temp)

@@ -121,6 +121,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     init.add_argument("--dry-run", action="store_true", help="Verify without writing router files")
     subcommands.add_parser("status", help="Show quota and preview all three complexity levels")
+    check = subcommands.add_parser("doctor", help="Check provider health without changing state")
+    check.add_argument(
+        "--capabilities-stdin",
+        action="store_true",
+        help="Compare against the JSON result of T3 orchestrator_capabilities on stdin",
+    )
     pick = subcommands.add_parser("pick", help="Reserve a route and print JSON")
     pick.add_argument("--complexity", choices=LEVELS, required=True)
     pick.add_argument("--tag", action="append", default=[], help="Task tag, repeatable")
@@ -140,6 +146,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             _init(router, args.dry_run)
         elif args.command == "status":
             _status(router.get_quota_status())
+        elif args.command == "doctor":
+            from .doctor import doctor
+
+            return doctor(router, capabilities_stdin=args.capabilities_stdin)
         elif args.command == "pick":
             result = router.pick_best_route(
                 args.complexity, args.tag, args.only_family, args.exclude_instance

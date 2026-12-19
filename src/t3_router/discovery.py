@@ -6,7 +6,7 @@ import re
 import stat
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeVar
 
@@ -144,6 +144,18 @@ class _Snapshot(msgspec.Struct, rename="camel"):
     models: tuple[msgspec.Raw, ...] = ()
     usage_limits: msgspec.Raw = msgspec.Raw(b"null")
 
+    def problem(self) -> str | None:
+        # Never pass through free-form driver messages, account labels or sign-in data.
+        if self.installed is False:
+            return "not installed. Use Set up or check the binary path in T3."
+        if self.auth and self.auth.status == "unauthenticated":
+            return "signed out. Sign in again in T3."
+        if self.enabled is False or self.status == "disabled":
+            return "disabled in the snapshot. Refresh the instance in T3."
+        if self.availability == "unavailable" or self.status == "error":
+            return "driver unavailable or in error. Check Settings > Providers."
+        return None
+
 
 @dataclass(frozen=True)
 class Instance:
@@ -152,8 +164,9 @@ class Instance:
     models: tuple[Model, ...] = ()
     windows: tuple[Window, ...] = ()
     checked_at: str | None = None
-    unavailable: bool = False
+    problem: str | None = None
     zero_spend_cap: bool = False
+    quota_issue: str | None = None
 
     @property
     def family(self) -> str:
@@ -182,14 +195,23 @@ def _decode(raw: msgspec.Raw, schema: type[T]) -> T | None:
         return None
 
 
-def _entries(data: mmap.mmap) -> dict[str, _Entry | None]:
-    settings = msgspec.json.decode(data, type=_Settings)
+def read_settings(paths: Paths, project: Callable[[dict[str, msgspec.Raw]], T]) -> T:
+    """Keep raw provider entries inside the read-only mapping."""
+
+    def extract(data: mmap.mmap) -> T:
+        return project(msgspec.json.decode(data, type=_Settings).provider_instances)
+
+    try:
+        return _read_metadata(paths.settings, extract)
+    except (OSError, ValueError, msgspec.DecodeError):
+        raise RouterError(
+            "Could not read T3 settings.json. Open T3 Code or set T3_HOME to its data directory."
+        ) from None
+
+
+def _entries(raw: dict[str, msgspec.Raw]) -> dict[str, _Entry | None]:
     # Keep the ID of a malformed entry so it cannot fall back to a stale built-in cache.
-    return {
-        key: _decode(value, _Entry)
-        for key, value in settings.provider_instances.items()
-        if SLUG.fullmatch(key)
-    }
+    return {key: _decode(value, _Entry) for key, value in raw.items() if SLUG.fullmatch(key)}
 
 
 def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
@@ -199,22 +221,20 @@ def _snapshot(data: mmap.mmap, key: str, entry: _Entry) -> Instance | None:
     if entry.enabled is None and cached.enabled is False:
         return None
     models = tuple(m for raw in cached.models if (m := _decode(raw, Model)) and m.slug.strip())
-    unavailable = (
-        cached.enabled is False
-        or cached.installed is False
-        or cached.status in {"error", "disabled"}
-        or cached.availability == "unavailable"
-        or (cached.auth is not None and cached.auth.status == "unauthenticated")
-    )
-    instance = Instance(key, entry.driver, models, unavailable=unavailable)
+    instance = Instance(key, entry.driver, models, problem=cached.problem())
     if entry.usage_access == "denied":
-        return instance
+        return replace(instance, quota_issue="usage access denied in T3")
     limits = _decode(cached.usage_limits, _Limits)
-    if limits is None or limits.needs_usage_access or limits.unavailable is not None:
-        return instance
+    if limits is None or limits.unavailable is not None:
+        return replace(instance, quota_issue="quota data unavailable")
+    if limits.needs_usage_access:
+        return replace(instance, quota_issue="usage access required in T3")
     windows = tuple(w for raw in limits.windows if (w := _decode(raw, Window)) is not None)
-    return Instance(
-        key, entry.driver, models, windows, limits.checked_at, unavailable, limits.zero_spend_cap
+    return replace(
+        instance,
+        windows=windows,
+        checked_at=limits.checked_at,
+        zero_spend_cap=limits.zero_spend_cap,
     )
 
 
@@ -230,19 +250,14 @@ def _read_cache(root: Path, key: str, entry: _Entry) -> Instance | None:
 
 
 def discover(paths: Paths) -> list[Instance]:
-    try:
-        entries = _read_metadata(paths.settings, _entries)
-    except (OSError, ValueError, msgspec.DecodeError):
-        raise RouterError(
-            "Could not read T3 settings.json. Open T3 Code or set T3_HOME to its data directory."
-        ) from None
+    entries = read_settings(paths, _entries)
 
     result = []
     for key, entry in entries.items():
         if entry is None or not SLUG.fullmatch(entry.driver) or not entry.is_enabled():
             continue
         cached = _read_cache(paths.t3, key, entry)
-        result.append(cached or Instance(key, entry.driver))
+        result.append(cached or Instance(key, entry.driver, quota_issue="missing or invalid cache"))
 
     # T3 can omit the two built-in enabled instances from its sparse settings.
     for driver in ("codex", "claudeAgent"):

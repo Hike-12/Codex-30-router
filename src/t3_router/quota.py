@@ -47,7 +47,7 @@ class Quota(BaseModel):
         )
 
 
-def _timestamp(value: str | None) -> float | None:
+def timestamp(value: str | None) -> float | None:
     if not value:
         return None
     try:
@@ -92,7 +92,7 @@ def _duration(window: Window) -> int | None:
 
 
 def quota_for(instance: Instance, model: str | None, now: float, max_age_minutes: int) -> Quota:
-    checked = _timestamp(instance.checked_at)
+    checked = timestamp(instance.checked_at)
     if checked is None or not -60 <= now - checked <= max_age_minutes * 60:
         return Quota(stale=instance.checked_at is not None)
 
@@ -105,7 +105,7 @@ def quota_for(instance: Instance, model: str | None, now: float, max_age_minutes
     for window in instance.windows:
         if not _applies(window, instance.family, model) or not 0 <= window.used_percent <= 100:
             continue
-        reset = _timestamp(window.resets_at)
+        reset = timestamp(window.resets_at)
         if window.resets_at is not None and (reset is None or reset <= now):
             continue
         delay = math.ceil(reset - now) if reset is not None else None
