@@ -46,6 +46,13 @@ class Status(Quota):
     below_reserve: bool
     blocked_reason: str | None
 
+    def retry_delay(self) -> int | None:
+        if self.blocked_reason not in {"cooldown", "quota exhausted"}:
+            return None
+        if self.exhausted and self.retry_after_seconds is None:
+            return None
+        return max(self.cooldown_seconds, self.retry_after_seconds or 0)
+
 
 class QuotaStatus(BaseModel):
     instances: list[Status]
@@ -104,12 +111,12 @@ class _Ranking:
                 or (only is not None and family not in only)
             ):
                 blocked = "filtered"
-            elif activity.cooldown_seconds:
-                blocked = "cooldown"
             elif instance.unavailable:
                 blocked = "provider unavailable"
             elif not target:
                 blocked = "model unavailable"
+            elif activity.cooldown_seconds:
+                blocked = "cooldown"
             elif quota.exhausted:
                 blocked = "quota exhausted"
 
@@ -191,9 +198,9 @@ class Router:
             level, preferred = ranking.rules.match(complexity, task_tags)
             rows, candidates = ranking.evaluate(level, preferred, only, exclude_instances)
             if not candidates:
-                waits = [r.cooldown_seconds for r in rows if r.blocked_reason == "cooldown"]
+                waits = [delay for row in rows if (delay := row.retry_delay()) is not None]
                 reason = (
-                    f"Earliest cooldown ends in {min(waits)}s."
+                    f"Earliest known retry after cooldown or quota reset in {min(waits)}s."
                     if waits
                     else (
                         "Check T3 providers, allowed families, model preferences, and quota status."

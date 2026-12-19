@@ -39,7 +39,7 @@ def _status(status: QuotaStatus) -> None:
     if not status.instances:
         print("No enabled providers found. Check Settings > Providers in T3 Code.")
         return
-    rows = [
+    rows: list[tuple[str, ...]] = [
         (
             "Instance",
             "Family",
@@ -69,8 +69,12 @@ def _status(status: QuotaStatus) -> None:
                 state,
             )
         )
-    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
     columns = shutil.get_terminal_size(fallback=(120, 24)).columns
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    # Keep exact instance IDs and reset timers visible before optional statistics.
+    if sum(widths) + 2 * (len(widths) - 1) > columns:
+        rows = [row[:5] + row[-1:] for row in rows]
+        widths = widths[:5] + widths[-1:]
     narrow = sum(widths) + 2 * (len(widths) - 1) > columns
     start = 2 if narrow else 0
     for index, fields in enumerate(rows):

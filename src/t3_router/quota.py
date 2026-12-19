@@ -28,6 +28,7 @@ class Quota(BaseModel):
     weekly: Allowance = Field(default_factory=Allowance)
     stale: bool = False
     exhausted: bool = False
+    retry_after_seconds: int | None = None
 
     def is_below_reserve(self, reserve: Reserve) -> bool:
         short = self.five_hour.remaining_pct
@@ -99,16 +100,18 @@ def quota_for(instance: Instance, model: str | None, now: float, max_age_minutes
     has_claude_plan = instance.family == "claude" and any(
         w.kind in {"session", "weekly"} for w in instance.windows
     )
-    exhausted = instance.zero_spend_cap and not has_claude_plan
+    # Every exhausted limit must clear before this model can run again.
+    blockers: list[int | None] = [None] if instance.zero_spend_cap and not has_claude_plan else []
     for window in instance.windows:
         if not _applies(window, instance.family, model) or not 0 <= window.used_percent <= 100:
             continue
         reset = _timestamp(window.resets_at)
         if window.resets_at is not None and (reset is None or reset <= now):
             continue
+        delay = math.ceil(reset - now) if reset is not None else None
         remaining = round(100 - window.used_percent, 6)
         if remaining == 0 and not (has_claude_plan and window.id == "monthly_spend"):
-            exhausted = True
+            blockers.append(delay)
         duration = _duration(window)
         if duration not in (FIVE_HOURS, WEEK):
             continue
@@ -116,12 +119,12 @@ def quota_for(instance: Instance, model: str | None, now: float, max_age_minutes
         previous = allowances.get(duration)
         if previous and previous.remaining_pct is not None and previous.remaining_pct <= remaining:
             continue
-        allowances[duration] = Allowance(
-            remaining_pct=remaining,
-            reset_after_seconds=math.ceil(reset - now) if reset is not None else None,
-        )
+        allowances[duration] = Allowance(remaining_pct=remaining, reset_after_seconds=delay)
     return Quota(
         five_hour=allowances.get(FIVE_HOURS, Allowance()),
         weekly=allowances.get(WEEK, Allowance()),
-        exhausted=exhausted,
+        exhausted=bool(blockers),
+        retry_after_seconds=max((s for s in blockers if s is not None), default=None)
+        if None not in blockers
+        else None,
     )

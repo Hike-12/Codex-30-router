@@ -6,13 +6,27 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from conftest import cache, settings
+from conftest import NOW, cache, settings, window
 from mcp import ClientSession
 from mcp.client.stdio import stdio_client
 
-from t3_router.cli import main
+from t3_router.cli import _status, main
 from t3_router.router import Router
 from t3_router.server import build_server, launch_parameters
+
+
+def test_status_keeps_long_ids_and_timers_on_one_line(paths, monkeypatch, capsys):
+    key = "codex-" + "a" * 36
+    settings(paths, **{key: "codex", "second": "antigravity"})
+    cache(paths, key, window("session", 78), driver="codex")
+    cache(paths, "second", driver="antigravity", status="error")
+    monkeypatch.setenv("COLUMNS", "120")
+    _status(Router(paths, NOW.timestamp).get_quota_status())
+    table = capsys.readouterr().out.partition("Top picks")[0].strip().splitlines()
+    assert len(table) == 3 and max(map(len, table)) <= 120
+    assert "5h (reset)" in table[0] and "Cooldown" in table[0]
+    assert table[1].startswith(key) and "78% (2h00m)" in table[1] and table[1].endswith("eligible")
+    assert "provider unavailable" in table[2]
 
 
 def test_init_and_status(paths, capsys):

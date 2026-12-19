@@ -140,6 +140,19 @@ def test_explicit_and_default_cooldowns_survive_restarts(router, paths):
     assert fresh.get_quota_status().instances[0].cooldown_seconds == 585
 
 
+def test_retry_time_respects_all_limits_and_ignores_filtered_seats(router, paths):
+    settings(paths, a="claudeAgent", b="claudeAgent", c="claudeAgent")
+    cache(paths, "a", window("session", 0, 1), window("weekly", 0, 4))
+    cache(paths, "b", window("session", 0, 2))
+    cache(paths, "c", window("session", 0, 0.5))
+    router.report_rate_limit("b", 3 * 3600)
+    with pytest.raises(RouterError, match="10800s"):
+        router.pick_best_route("high", exclude_instances=["c"])
+    cache(paths, "b", window("session", 0, resetsAt=None))
+    with pytest.raises(RouterError, match="14400s"):
+        router.pick_best_route("high", exclude_instances=["c"])
+
+
 def test_parallel_reservations_spread_before_reusing_an_instance(router, paths):
     ids = {f"team_{i}" for i in range(5)}
     settings(paths, **dict.fromkeys(ids, "claudeAgent"))
