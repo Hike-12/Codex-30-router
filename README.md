@@ -64,11 +64,20 @@ If no agent file exists, create the empty file for your parent and run `t3-route
 
 ### Update
 
-Close T3 Code and running router panels first, especially on Windows where running executables can be locked. In a separate terminal, run `t3-router update`. It reports the old and new versions and available Git revisions. **Upgrading from 0.3?** Run `t3-router install` once to add the guide and links. Then open a **new T3 Code thread**.
+On Windows, close T3 Code and stop every running router panel and MCP server. Then run this directly in PowerShell to update or repair an installation that fails with `ModuleNotFoundError`.
 
-- With uv, it runs `uv tool upgrade t3-router`. On macOS a failed upgrade triggers a forced reinstall from Git. Windows locks the running launcher, so the router retries the upgrade once. If that fails, run the printed reinstall command after the router exits.
-- If you installed with `pipx install git+https://github.com/Hike-12/Codex-30-router.git`, it runs `pipx upgrade t3-router`.
+~~~powershell
+uv tool install --force --reinstall --refresh git+https://github.com/Hike-12/Codex-30-router.git
+t3-router install --dry-run
+~~~
+
+Windows can lock the running launcher or its Python environment. As of 0.5.1, `t3-router update` prints the external update command for Windows instead of replacing its own installation. If the installer still reports access denied, check that T3 Code has fully exited and no router process is running before retrying.
+
+- On macOS, run `t3-router update`. It reports the old and new versions and available Git revisions. With uv it runs `uv tool upgrade t3-router`, with a Git reinstall fallback if needed.
+- For pipx installs, use `pipx upgrade t3-router` directly on Windows or `t3-router update` on macOS.
 - Editable installs stay under your control. Check `git status` and run `git pull --ff-only` from a clean checkout when ready.
+
+Start a **new T3 Code thread** after a successful upgrade. If upgrading from 0.3, run `t3-router install` once to add the guide and links.
 
 **Upgrading from the earlier ZIP installer or a version without these commands?** Run this once on either OS, then use `t3-router update` for future releases.
 

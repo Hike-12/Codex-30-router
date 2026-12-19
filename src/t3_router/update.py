@@ -14,6 +14,7 @@ import msgspec
 from . import RouterError
 
 SOURCE = "git+https://github.com/Hike-12/Codex-30-router.git"
+UV_REINSTALL = ["tool", "install", "--force", "--reinstall", "--refresh", SOURCE]
 
 
 class _Directory(msgspec.Struct, frozen=True):
@@ -87,23 +88,17 @@ def _upgrade(manager: str) -> None:
     binary = shutil.which(manager)
     if not binary:
         raise RouterError(f"Cannot find {manager} on PATH. Restore it and retry t3-router update.")
+    if sys.platform == "win32":
+        # The active launcher or interpreter can block the installer mid-upgrade.
+        command = f"uv {' '.join(UV_REINSTALL)}" if manager == "uv" else "pipx upgrade t3-router"
+        print("Close T3 Code and router panels to release the Windows launcher.")
+        print(f"Run this in PowerShell after this command exits:\n  {command}")
+        return
     args = ["tool", "upgrade", "t3-router"] if manager == "uv" else ["upgrade", "t3-router"]
     result = _run([binary, *args])
-    # Windows may lock the public launcher while uv copies it, after the
-    # package itself was updated. Retry without deleting the active tool.
     if result.returncode and manager == "uv":
-        reinstall = ["tool", "install", "--force", "--reinstall", SOURCE]
-        if sys.platform == "win32":
-            print("Retrying uv upgrade without removing the running Windows launcher.")
-            result = _run([binary, *args])
-            if result.returncode:
-                raise RouterError(
-                    "Windows locks running tools. Close T3 Code and router panels. "
-                    "After this command exits, run uv " + " ".join(reinstall)
-                )
-        else:
-            print("uv upgrade failed. Retrying from the project Git repository.")
-            result = _run([binary, *reinstall])
+        print("uv upgrade failed. Retrying from the project Git repository.")
+        result = _run([binary, *UV_REINSTALL])
     if result.returncode:
         raise RouterError(
             f"{manager} update failed. Close T3 Code and router panels, check Git and "
@@ -114,9 +109,15 @@ def _upgrade(manager: str) -> None:
 def update() -> None:
     before = _installation()
     print(f"Before  {before.describe()} via {before.manager}", flush=True)
+    if sys.platform == "win32" and before.manager in {"uv", "pipx"}:
+        _upgrade(before.manager)
+        return
     try:
         _upgrade(before.manager)
     finally:
         after = _installation()
         print(f"After   {after.describe()}")
-    print("Start a new thread in T3 Code to load the server.")
+    if before == after:
+        print("The installed version and revision are unchanged.")
+    elif before.manager != "editable":
+        print("Start a new thread in T3 Code to load the server.")

@@ -32,7 +32,8 @@ def manager(tmp_path, monkeypatch):
         ("pipx_metadata.json", ["/tools folder/pipx", "upgrade", "t3-router"]),
     ],
 )
-def test_upgrade_with_active_manager(tmp_path, manager, capsys, receipt, command):
+def test_upgrade_with_active_manager(tmp_path, manager, capsys, receipt, command, monkeypatch):
+    monkeypatch.setattr(update.sys, "platform", "darwin")
     (tmp_path / receipt).touch()
     distribution, run = manager
     distribution.side_effect = [
@@ -65,6 +66,7 @@ def test_uv_fixed_fallback(tmp_path, manager, capsys, code, monkeypatch):
         "install",
         "--force",
         "--reinstall",
+        "--refresh",
         "git+https://github.com/Hike-12/Codex-30-router.git",
     ]
     output = capsys.readouterr()
@@ -73,22 +75,34 @@ def test_uv_fixed_fallback(tmp_path, manager, capsys, code, monkeypatch):
         assert "Close T3 Code" in output.err
 
 
-@pytest.mark.parametrize("code", [0, 1])
-def test_windows_retries_without_removing_running_tool(
-    tmp_path, manager, capsys, code, monkeypatch
+@pytest.mark.parametrize(
+    "receipt, command",
+    [
+        ("uv-receipt.toml", f"uv tool install --force --reinstall --refresh {update.SOURCE}"),
+        ("pipx_metadata.json", "pipx upgrade t3-router"),
+    ],
+)
+def test_windows_prints_external_update_without_touching_running_tool(
+    tmp_path, manager, capsys, receipt, command, monkeypatch
 ):
     monkeypatch.setattr(update.sys, "platform", "win32")
+    (tmp_path / receipt).touch()
+    distribution, run = manager
+    assert main(["update"]) == 0
+    run.assert_not_called()
+    distribution.assert_called_once_with("t3-router")
+    output = capsys.readouterr().out
+    assert command in output
+    assert "After" not in output
+
+
+def test_no_change_does_not_report_update(tmp_path, manager, capsys, monkeypatch):
+    monkeypatch.setattr(update.sys, "platform", "darwin")
     (tmp_path / "uv-receipt.toml").touch()
-    _, run = manager
-    run.side_effect = [
-        subprocess.CompletedProcess([], 2, b"", b"failed to copy launcher (os error 32)"),
-        subprocess.CompletedProcess([], code, b"", b""),
-    ]
-    assert main(["update"]) == code
-    assert run.call_count == 2
-    assert all(call.args[0][1:] == ["tool", "upgrade", "t3-router"] for call in run.call_args_list)
-    if code:
-        assert f"uv tool install --force --reinstall {update.SOURCE}" in capsys.readouterr().err
+    assert main(["update"]) == 0
+    output = capsys.readouterr().out
+    assert "version and revision are unchanged" in output
+    assert "new thread" not in output
 
 
 def test_editable_never_pulls(tmp_path, manager, monkeypatch, capsys):
